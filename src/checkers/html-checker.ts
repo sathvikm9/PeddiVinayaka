@@ -93,18 +93,70 @@ function textIncludesAny(haystack: string, needles: string[]): boolean {
   return needles.some((needle) => haystack.includes(needle.toLowerCase()));
 }
 
+function getPrimaryListingText(bodyText: string, target: WatchTarget): string {
+  if (target.url.includes("movie-detail")) {
+    return bodyText;
+  }
+
+  const splitMarkers = [
+    "Nearby Cinemas Halls & Theatres",
+    "Top Cinema Chains in India",
+    "Cinema Halls and Theatres in Top Cities",
+    "Movies Now Showing"
+  ];
+  const markerIndexes = splitMarkers
+    .map((marker) => bodyText.indexOf(marker))
+    .filter((index) => index > -1);
+
+  if (markerIndexes.length === 0) {
+    return bodyText;
+  }
+
+  return bodyText.slice(0, Math.min(...markerIndexes));
+}
+
+function normalizeShowtime(value: string): string {
+  const match = value.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) {
+    return `${value.trim()} IST`;
+  }
+
+  return `${match[1].padStart(2, "0")}:${match[2]} ${match[3].toUpperCase()} IST`;
+}
+
+function extractShowtimesNearTerm(bodyText: string, terms: string[]): string[] {
+  const normalizedTerms = terms.filter(Boolean);
+  const searchText = bodyText.toLowerCase();
+  const windows: string[] = [];
+
+  for (const term of normalizedTerms) {
+    const index = searchText.indexOf(term.toLowerCase());
+    if (index === -1) {
+      continue;
+    }
+
+    windows.push(bodyText.slice(index, index + 900));
+  }
+
+  const sourceText = windows.length > 0 ? windows.join(" ") : bodyText;
+  const matches = sourceText.match(/\b(?:0?[1-9]|1[0-2]):[0-5]\d\s*(?:AM|PM)\b/gi) ?? [];
+  return Array.from(new Set(matches.map(normalizeShowtime)));
+}
+
 function checkTicketNewAvailability(
   target: WatchTarget,
   $: cheerio.CheerioAPI,
   checkedAt: string
 ): CheckResult {
   const bodyText = $("body").text().replace(/\s+/g, " ").trim();
-  const normalizedBody = bodyText.toLowerCase();
+  const listingText = getPrimaryListingText(bodyText, target);
+  const normalizedListing = listingText.toLowerCase();
   const requiredTextPhrases = target.availability.requiredTextPhrases ?? [];
   const disallowedTextPhrases = target.availability.disallowedTextPhrases ?? [];
   const alertLabel = target.availability.alertLabel ?? "TicketNew update detected";
+  const movieTitle = target.availability.movieTitle;
 
-  if (disallowedTextPhrases.length > 0 && textIncludesAny(normalizedBody, disallowedTextPhrases)) {
+  if (disallowedTextPhrases.length > 0 && textIncludesAny(normalizedListing, disallowedTextPhrases)) {
     return {
       target,
       available: false,
@@ -115,7 +167,7 @@ function checkTicketNewAvailability(
     };
   }
 
-  if (requiredTextPhrases.length > 0 && !textIncludesAll(normalizedBody, requiredTextPhrases)) {
+  if (requiredTextPhrases.length > 0 && !textIncludesAll(normalizedListing, requiredTextPhrases)) {
     return {
       target,
       available: false,
@@ -126,13 +178,21 @@ function checkTicketNewAvailability(
     };
   }
 
+  const showtimes = extractShowtimesNearTerm(
+    listingText,
+    [movieTitle ?? "", ...requiredTextPhrases]
+  );
+  const showtimeText =
+    showtimes.length > 0 ? ` Showtimes found: ${showtimes.join(", ")}` : "";
+
   return {
     target,
     available: true,
     availableSeats: [alertLabel],
     availableSeatGroups: [alertLabel],
-    details: `TicketNew update detected for ${target.label}`,
-    checkedAt
+    details: `TicketNew update detected for ${target.label}.${showtimeText}`,
+    checkedAt,
+    showtimes
   };
 }
 

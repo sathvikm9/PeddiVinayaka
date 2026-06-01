@@ -12,6 +12,9 @@ export interface AvailabilityRule {
   requiredTextPhrases?: string[];
   disallowedTextPhrases?: string[];
   alertLabel?: string;
+  movieTitle?: string;
+  dateLabel?: string;
+  subject?: string;
 }
 
 export interface AmcApiTargetConfig {
@@ -43,6 +46,7 @@ export interface CheckResult {
   matchedKeyword?: string;
   details: string;
   checkedAt: string;
+  showtimes?: string[];
 }
 
 export interface AppConfig {

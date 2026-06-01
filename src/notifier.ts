@@ -19,17 +19,30 @@ export class EmailNotifier {
   async sendAvailabilityAlert(result: CheckResult): Promise<void> {
     const availableSeatsText = result.availableSeatGroups.join(" | ");
     const leadSeatGroup = result.availableSeatGroups[0];
+    const checkedAtIst = new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      dateStyle: "medium",
+      timeStyle: "medium",
+      hour12: true
+    }).format(new Date(result.checkedAt));
+    const showtimesText =
+      result.showtimes && result.showtimes.length > 0
+        ? result.showtimes.join(" | ")
+        : "No showtimes parsed from page";
     const subject =
       result.target.provider === "ticketnew" || result.target.provider === "district"
-        ? `${leadSeatGroup} | ${result.target.label}`
+        ? result.target.availability.subject ?? "Peddi Bookings Opened"
         : `${leadSeatGroup} available | ${result.target.label}`;
     const text =
       result.target.provider === "ticketnew" || result.target.provider === "district"
         ? [
             `Update(s): ${availableSeatsText}`,
+            `Movie: ${result.target.availability.movieTitle ?? "Peddi"}`,
+            `Date: ${result.target.availability.dateLabel ?? "See page"}`,
+            `Showtime(s): ${showtimesText}`,
             `${result.target.label} was updated on ${result.target.provider}.`,
             `URL: ${result.target.url}`,
-            `Checked at: ${result.checkedAt}`,
+            `Checked at: ${checkedAtIst} IST`,
             `Reason: ${result.details}`
           ].join("\n")
         : [
