@@ -1,0 +1,36 @@
+[
+  {
+    "id": "cinemark-example",
+    "provider": "cinemark",
+    "label": "Cinemark Example Movie",
+    "url": "https://www.cinemark.com/movies/example",
+    "availability": {
+      "selectors": [
+        "[data-testid='showtime']",
+        ".showtime"
+      ],
+      "keywords": [
+        "tickets",
+        "buy tickets",
+        "available"
+      ]
+    }
+  },
+  {
+    "id": "fandango-example",
+    "provider": "fandango",
+    "label": "Fandango Example Movie",
+    "url": "https://www.fandango.com/example",
+    "availability": {
+      "selectors": [
+        "[data-test='showtime-button']",
+        ".showtime-btn"
+      ],
+      "keywords": [
+        "tickets",
+        "buy",
+        "showtimes"
+      ]
+    }
+  }
+]

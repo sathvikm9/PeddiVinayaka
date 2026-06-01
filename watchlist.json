@@ -1,0 +1,128 @@
+[
+  {
+    "id": "ticketnew-vinayaka-2026-06-03",
+    "provider": "ticketnew",
+    "label": "TicketNew | Vinayaka Cineluxe 4K RGB Laser Dolby Atmos, Marathahalli | June 3, 2026",
+    "url": "https://ticketnew.com/movies/bengaluru/vinayaka-cineluxe-4k-rgb-laser-dolby-atmos-marathahalli-c/43628?fromdate=2026-06-03",
+    "availability": {
+      "selectors": [],
+      "keywords": [],
+      "disallowedTextPhrases": [
+        "No shows playing at the moment"
+      ],
+      "alertLabel": "June 3 theatre page updated"
+    }
+  },
+  {
+    "id": "ticketnew-vinayaka-2026-06-04",
+    "provider": "ticketnew",
+    "label": "TicketNew | Vinayaka Cineluxe 4K RGB Laser Dolby Atmos, Marathahalli | June 4, 2026",
+    "url": "https://ticketnew.com/movies/bengaluru/vinayaka-cineluxe-4k-rgb-laser-dolby-atmos-marathahalli-c/43628?fromdate=2026-06-04",
+    "availability": {
+      "selectors": [],
+      "keywords": [],
+      "disallowedTextPhrases": [
+        "No shows playing at the moment"
+      ],
+      "alertLabel": "June 4 theatre page updated"
+    }
+  },
+  {
+    "id": "ticketnew-peddi-vinayaka",
+    "provider": "ticketnew",
+    "label": "TicketNew | Peddi | Vinayaka Cineluxe 4K RGB Laser Dolby Atmos, Marathahalli",
+    "url": "https://ticketnew.com/movies/peddi-movie-detail-194276",
+    "availability": {
+      "selectors": [],
+      "keywords": [],
+      "requiredTextPhrases": [
+        "Vinayaka Cineluxe 4K RGB Laser Dolby Atmos, Marathahalli"
+      ],
+      "alertLabel": "Peddi listed at Vinayaka theatre"
+    }
+  },
+  {
+    "id": "district-vinayaka-2026-06-03",
+    "provider": "district",
+    "label": "District | Vinayaka Cineluxe 4K RGB Laser Dolby Atmos, Marathahalli | June 3, 2026",
+    "url": "https://www.district.in/movies/vinayaka-cineluxe-4k-rgb-laser-dolby-atmos-marathahalli-in-bengaluru-CD43628?fromdate=2026-06-03",
+    "availability": {
+      "selectors": [],
+      "keywords": [],
+      "disallowedTextPhrases": [
+        "No shows playing at the moment"
+      ],
+      "alertLabel": "June 3 District theatre page updated"
+    }
+  },
+  {
+    "id": "district-vinayaka-2026-06-04",
+    "provider": "district",
+    "label": "District | Vinayaka Cineluxe 4K RGB Laser Dolby Atmos, Marathahalli | June 4, 2026",
+    "url": "https://www.district.in/movies/vinayaka-cineluxe-4k-rgb-laser-dolby-atmos-marathahalli-in-bengaluru-CD43628?fromdate=2026-06-04",
+    "availability": {
+      "selectors": [],
+      "keywords": [],
+      "disallowedTextPhrases": [
+        "No shows playing at the moment"
+      ],
+      "alertLabel": "June 4 District theatre page updated"
+    }
+  },
+  {
+    "id": "ticketnew-sai-chitra-peddi-2026-06-03",
+    "provider": "ticketnew",
+    "label": "TicketNew | Sai Chitra Theatre A/C 4K Laser Dolby Surround 7, Madanapalle | Peddi | June 3, 2026",
+    "url": "https://ticketnew.com/movies/madanapalle/sai-chitra-theatre-a-c-4k-laser-dolby-surround-7-madanapalle-c/4903?fromdate=2026-06-03",
+    "availability": {
+      "selectors": [],
+      "keywords": [],
+      "requiredTextPhrases": [
+        "Peddi"
+      ],
+      "alertLabel": "Peddi listed at Sai Chitra on June 3"
+    }
+  },
+  {
+    "id": "ticketnew-sai-chitra-peddi-2026-06-04",
+    "provider": "ticketnew",
+    "label": "TicketNew | Sai Chitra Theatre A/C 4K Laser Dolby Surround 7, Madanapalle | Peddi | June 4, 2026",
+    "url": "https://ticketnew.com/movies/madanapalle/sai-chitra-theatre-a-c-4k-laser-dolby-surround-7-madanapalle-c/4903?fromdate=2026-06-04",
+    "availability": {
+      "selectors": [],
+      "keywords": [],
+      "requiredTextPhrases": [
+        "Peddi"
+      ],
+      "alertLabel": "Peddi listed at Sai Chitra on June 4"
+    }
+  },
+  {
+    "id": "district-sai-chitra-peddi-2026-06-03",
+    "provider": "district",
+    "label": "District | Sai Chitra Theatre A/C 4K Laser Dolby Surround 7, Madanapalle | Peddi | June 3, 2026",
+    "url": "https://www.district.in/movies/sai-chitra-theatre-a-c-4k-laser-dolby-surround-7-madanapalle-in-b-kothakota-CD4903?fromdate=2026-06-03",
+    "availability": {
+      "selectors": [],
+      "keywords": [],
+      "requiredTextPhrases": [
+        "Peddi"
+      ],
+      "alertLabel": "Peddi listed at Sai Chitra on District for June 3"
+    }
+  },
+  {
+    "id": "district-sai-chitra-peddi-2026-06-04",
+    "provider": "district",
+    "label": "District | Sai Chitra Theatre A/C 4K Laser Dolby Surround 7, Madanapalle | Peddi | June 4, 2026",
+    "url": "https://www.district.in/movies/sai-chitra-theatre-a-c-4k-laser-dolby-surround-7-madanapalle-in-b-kothakota-CD4903?fromdate=2026-06-04",
+    "availability": {
+      "selectors": [],
+      "keywords": [],
+      "requiredTextPhrases": [
+        "Peddi"
+      ],
+      "alertLabel": "Peddi listed at Sai Chitra on District for June 4"
+    }
+  }
+]

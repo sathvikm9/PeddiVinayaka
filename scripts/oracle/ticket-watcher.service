@@ -1,0 +1,15 @@
+[Unit]
+Description=Ticket Watcher
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/ubuntu/ticket-watcher
+ExecStart=/usr/bin/node /home/ubuntu/ticket-watcher/dist/index.js
+Restart=always
+RestartSec=10
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target
