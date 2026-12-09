@@ -1,0 +1,108 @@
+name: Dada Dec 23 booking digest
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: dada-dec23-digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out monitor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Stop when the monitored date is over
+        id: active
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            if (Date.now() >= Date.parse('2026-12-24T12:00:00Z')) {
+              await github.rest.actions.disableWorkflow({...context.repo, workflow_id: 'dada-digest.yml'});
+              core.setOutput('run', 'false');
+              core.info('Dec 23 has ended across the US; schedule disabled.');
+            } else {
+              core.setOutput('run', 'true');
+            }
+
+      - name: Set up Node
+        if: steps.active.outputs.run == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Restore previous scan history
+        if: steps.active.outputs.run == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DADA_INITIAL_STATE: ${{ secrets.DADA_INITIAL_STATE }}
+        with:
+          script: |
+            await require('./cloud/dada-monitor/state-storage.cjs').restore({github, context, core});
+
+      - name: Install dependencies
+        if: steps.active.outputs.run == 'true'
+        working-directory: cloud/dada-monitor
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Build and test monitor
+        if: steps.active.outputs.run == 'true'
+        working-directory: cloud/dada-monitor
+        run: npm test
+
+      - name: Scan and email the full digest
+        id: digest
+        if: steps.active.outputs.run == 'true'
+        working-directory: cloud/dada-monitor
+        env:
+          SMTP_HOST: ${{ secrets.DADA_SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.DADA_SMTP_PORT }}
+          SMTP_SECURE: ${{ secrets.DADA_SMTP_SECURE }}
+          SMTP_USER: ${{ secrets.DADA_SMTP_USER }}
+          SMTP_PASS: ${{ secrets.DADA_SMTP_PASS }}
+          EMAIL_FROM: ${{ secrets.DADA_EMAIL_FROM }}
+          EMAIL_TO: ${{ secrets.DADA_EMAIL_TO }}
+        run: npm start
+
+      - name: Persist history even if sending failed
+        id: archive
+        if: always() && steps.active.outputs.run == 'true' && hashFiles('cloud/dada-monitor/state/dada-national.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dada-monitor-state
+          path: cloud/dada-monitor/state/dada-national.json
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Keep only the two latest history snapshots
+        if: always() && steps.archive.outcome == 'success'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await require('./cloud/dada-monitor/state-storage.cjs').cleanup({github, context, core});
+
+      - name: Write run summary
+        if: always() && steps.active.outputs.run == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = 'cloud/dada-monitor/state/dada-national.json';
+            if (fs.existsSync(path)) {
+              const state = JSON.parse(fs.readFileSync(path, 'utf8'));
+              await core.summary.addHeading('Dada - December 23 only')
+                .addRaw(`Checked: ${state.checkedAt}\n\n`, true)
+                .addRaw(`Counts: ${JSON.stringify(state.counts)}\n\n`, true)
+                .addRaw(`Coverage: ${state.successfulMarkets}/${state.marketCount} markets\n\n`, true)
+                .addRaw(`Last SMTP acceptance: ${state.lastEmailAt || 'not sent'}\n\n`, true)
+                .addRaw(`Scan errors: ${(state.errors || []).length}`, true).write();
+            }
