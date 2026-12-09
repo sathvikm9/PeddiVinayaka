@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '7,37 * * * *'
   workflow_dispatch:
+    inputs:
+      history_check_only:
+        description: Validate restored history without scanning or sending email
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -61,7 +66,7 @@ jobs:
 
       - name: Scan and email the full digest
         id: digest
-        if: steps.active.outputs.run == 'true'
+        if: steps.active.outputs.run == 'true' && inputs.history_check_only != true
         working-directory: cloud/dada-monitor
         env:
           SMTP_HOST: ${{ secrets.DADA_SMTP_HOST }}
@@ -75,7 +80,7 @@ jobs:
 
       - name: Persist history even if sending failed
         id: archive
-        if: always() && steps.active.outputs.run == 'true' && hashFiles('cloud/dada-monitor/state/dada-national.json') != ''
+        if: always() && steps.active.outputs.run == 'true' && inputs.history_check_only != true && hashFiles('cloud/dada-monitor/state/dada-national.json') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dada-monitor-state

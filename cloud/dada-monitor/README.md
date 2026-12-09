@@ -16,6 +16,8 @@ in state or logs. It runs only on schedule or manual workflow dispatch;
 untrusted pull requests cannot trigger this workflow.
 
 History is restored from the most recent `dada-monitor-state` artifact.
+Manual dispatch can set `history_check_only` to verify this restoration
+without scanning or sending an extra email.
 The first run starts from `DADA_INITIAL_STATE`, the prior local baseline.
 Invalid or unexpectedly missing history fails instead of resetting counts.
 The last two state artifacts are retained, with 30-day expiration. This
