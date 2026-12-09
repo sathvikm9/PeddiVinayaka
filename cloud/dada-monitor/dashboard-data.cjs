@@ -1,4 +1,14 @@
 // Publish a whitelist of public listing fields; never publish raw monitor state.
+function bookingUrl(show,theaterId) {
+  try {
+    const url=new URL(show.url);
+    if(url.protocol!=='https:'||url.hostname!=='tickets.fandango.com'||url.username||url.password) return undefined;
+    if(!url.pathname.startsWith('/transaction/ticketing/')&&url.pathname!=='/mobileexpress/seatselection') return undefined;
+    if(url.searchParams.get('mid')!=='247784'||url.searchParams.get('tid')?.toLowerCase()!==theaterId.toLowerCase()||!url.searchParams.get('sdate')?.startsWith('2026-12-23'))return undefined;
+    return url.href;
+  }catch{return undefined;}
+}
+
 function snapshot(state) {
   if(state.showDate!=='2026-12-23'||!Array.isArray(state.theaters)||!state.successfulMarkets) {
     throw new Error('No verified Dec 23 scan to publish');
@@ -9,7 +19,7 @@ function snapshot(state) {
     id:t.id, name:t.name.trim(), city:t.city, state:t.state,
     isNew:newIds.has(t.id),
     shows:t.bookings.filter(s=>s.localDateTime.startsWith('2026-12-23T')).map(s=>({
-      id:s.id,localDateTime:s.localDateTime,isNew:newShows.has(`${t.id}:${s.id}`)
+      id:s.id,localDateTime:s.localDateTime,isNew:newShows.has(`${t.id}:${s.id}`),bookingUrl:bookingUrl(s,t.id)
     }))
   })).filter(t=>t.shows.length);
   return {
