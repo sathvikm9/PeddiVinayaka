@@ -19,6 +19,7 @@ type State = {
   lastEmailAt?: string; requests: number;
   showDate?: string; knownTheaterIds?: string[]; knownShowKeys?: string[];
   counts?: DigestCounts; previousCheckedAt?: string;
+  addedTheaterIds?: string[]; addedShowKeys?: string[];
 };
 let blocked = false;
 let requests = 0;
@@ -103,11 +104,13 @@ async function main(): Promise<void> {
     const knownShows=previous?.showDate===showDate && previous.knownShowKeys
       ? previous.knownShowKeys : showKeys(previousTheaters);
     const counts=digestCounts(theaters,knownTheaters,knownShows);
+    const addedTheaterIds=theaters.filter(t=>!knownTheaters.includes(t.id)).map(t=>t.id);
+    const addedShowKeys=showKeys(theaters).filter(key=>!knownShows.includes(key));
     const seen=new Set(previous?.seenTheaterIds??[]);
     const newlyFound=theaters.filter(t=>!seen.has(t.id));
     const pendingTheaters=mergeListings([...(previous?.pendingTheaters??[]),...newlyFound]);
     const state: State={checkedAt:new Date().toISOString(),seenTheaterIds:[...seen],theaters,pendingTheaters,marketCount:markets.length,successfulMarkets,errors,lastEmailAt:previous?.lastEmailAt,requests,
-      showDate, counts, previousCheckedAt:previous?.checkedAt,
+      showDate, counts, addedTheaterIds, addedShowKeys, previousCheckedAt:previous?.checkedAt,
       knownTheaterIds:[...new Set([...knownTheaters,...theaters.map(t=>t.id)])],
       knownShowKeys:[...new Set([...knownShows,...showKeys(theaters)])]};
     const isBaseline=process.argv.includes("--baseline");

@@ -11,7 +11,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 concurrency:
@@ -94,6 +94,13 @@ jobs:
         with:
           script: |
             await require('./cloud/dada-monitor/state-storage.cjs').cleanup({github, context, core});
+
+      - name: Publish the dashboard data feed
+        if: always() && steps.active.outputs.run == 'true' && inputs.history_check_only != true && steps.digest.outcome != 'skipped' && hashFiles('cloud/dada-monitor/state/dada-national.json') != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await require('./cloud/dada-monitor/dashboard-data.cjs').publish({github, context, core});
 
       - name: Write run summary
         if: always() && steps.active.outputs.run == 'true'
