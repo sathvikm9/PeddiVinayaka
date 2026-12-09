@@ -40,3 +40,13 @@ EMAIL_TO=recipient@example.com npm start
 
 SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS and EMAIL_FROM must
 also be set. Do not commit `.env`, state, build outputs or dependencies.
+
+## Dashboard feed
+
+After each scan, `dashboard-data.cjs` publishes a sanitized `dada.json` to
+the separate `dada-live-data` branch. The dashboard polls this public data
+without any credentials. Only theater names, cities, states, dates/times,
+counts, coverage and latest-scan addition flags are exported. Mail data,
+credentials, booking URLs and raw history are excluded. This writer needs
+the workflow's `contents: write` permission; it never rewrites the default
+branch. Failed scans with no verified markets keep the last good feed.
