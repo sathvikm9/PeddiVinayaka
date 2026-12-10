@@ -35,8 +35,8 @@ are retained. Workflow concurrency prevents overlapping jobs.
 branch. The public dashboard reads it without credentials. Exported fields
 are theater names, cities/states, showtimes, validated Fandango booking
 links, totals, coverage, and latest-scan additions. SMTP data and raw
-notification history are excluded. Failed scans with no verified markets
-retain the last good feed instead of replacing it with zero bookings.
+notification history are excluded. Any failed or incomplete scan retains
+the last good feed instead of replacing it with incomplete counts.
 
 The workflow disables itself after December 24 at 12:00 UTC, once the
 monitored date has ended across the US.
