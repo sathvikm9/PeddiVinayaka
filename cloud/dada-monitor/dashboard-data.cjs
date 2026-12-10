@@ -22,13 +22,18 @@ function snapshot(state) {
       id:s.id,localDateTime:s.localDateTime,isNew:newShows.has(`${t.id}:${s.id}`),bookingUrl:bookingUrl(s,t.id)
     }))
   })).filter(t=>t.shows.length);
+  const current=new Map(theaters.map(t=>[t.id,t]));
+  const discoveries=(state.theaterDiscoveries||[]).map(t=>({
+    id:t.id,name:t.name.trim(),city:t.city,state:t.state,firstSeenAt:t.firstSeenAt,lastSeenAt:t.lastSeenAt,
+    isListed:current.has(t.id),shows:current.get(t.id)?.shows||[]
+  }));
   return {
     version:1, movie:'Dada',year:2026,showDate:'2026-12-23',
     checkedAt:state.checkedAt,previousCheckedAt:state.previousCheckedAt||null,
     coverage:{checked:state.successfulMarkets,total:state.marketCount,complete:state.errors.length===0&&state.successfulMarkets===state.marketCount},
     counts:{theaters:theaters.length,shows:theaters.reduce((n,t)=>n+t.shows.length,0),
       newTheaters:theaters.filter(t=>t.isNew).length,newShows:theaters.reduce((n,t)=>n+t.shows.filter(s=>s.isNew).length,0)},
-    theaters
+    theaters,discoveries
   };
 }
 

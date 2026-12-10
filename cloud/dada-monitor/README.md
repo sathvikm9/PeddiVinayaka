@@ -21,6 +21,13 @@ runs as well to stop immediately. Date expiry also stops handoffs.
 The job checks 171 US ZIP-code markets for Dada, Fandango movie 247784,
 and only shows whose actual theater-local date is December 23, 2026.
 It records current totals, additions, coverage, and source failures.
+`theaterDiscoveries` is an append-only discovery ledger, retained across
+scans and exported as sanitized `discoveries`. It does not clear when the
+latest scan has zero additions. Removed listings remain in the ledger but
+have no active booking links. The first migration treats existing known
+theatres as a baseline, preserving any additions from the previous scan.
+The public website keeps each browser's Seen acknowledgements locally;
+one visitor never clears another visitor's unread list.
 Available listings do not require a numeric show ID: booking hashes are
 accepted and mapped to historical IDs so source field changes do not
 hide shows or falsely mark old shows as newly added. The small checked-in
