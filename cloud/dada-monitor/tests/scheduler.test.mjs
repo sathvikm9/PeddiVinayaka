@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import scheduler from '../scheduler.cjs';
+import {readFileSync} from 'node:fs';
 
 const activeTime = Date.parse('2026-12-10T00:00:00Z');
 const base = {runs:[],runId:20,eventName:'workflow_dispatch',now:activeTime};
+
+test('the browser scan uses a supported pinned runner image',()=>{
+  const workflow=readFileSync(new URL('../../../.github/workflows/dada-digest.yml',import.meta.url),'utf8');
+  assert.match(workflow,/digest:\s+[\s\S]*?runs-on: ubuntu-24\.04/);
+});
 
 test('first run starts a scan and timer, and recovery cron does the same', () => {
   assert.deepEqual(scheduler.plan(base),{scan:true,relay:true,existingRunId:undefined});
