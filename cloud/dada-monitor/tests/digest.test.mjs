@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {digestCounts,digestText,listingsForDate,parseListings,showKeys} from '../dist/dada-listings.js';
+import {digestCounts,digestText,listingsForDate,parseListings,showKeys,stabilizeShowIds} from '../dist/dada-listings.js';
 import storage from '../state-storage.cjs';
 
 const theater=(id,state,bookings)=>({id,name:id,city:'City',state,address:'',url:'https://example.com',bookings:bookings.map(([id,localDateTime])=>({id,localDateTime,url:'https://example.com',format:'Standard'}))});
@@ -22,6 +22,16 @@ test('source errors never become empty successful results',()=>{
   assert.throws(()=>parseListings({error:'FORBIDDEN'}));
   assert.throws(()=>parseListings({}));
   assert.deepEqual(parseListings({hasShowtimes:false}),[]);
+});
+test('available shows without numeric IDs survive, deduplicate, and keep history identity',()=>{
+  const source={theaterShowtimes:{theaters:[{id:'aacbt',name:'Dallas',city:'Dallas',state:'TX',isTicketing:true,theaterPageUrl:'/dallas/theater-page',variants:[{filmFormatHeader:'Standard',amenityGroups:[{movieID:'247784',showtimes:[{type:'available',dateLocal:'2026-12-23T16:15:00-06:00',showtimeHashCode:'stable-hash',ticketingJumpPageURL:'https://tickets.fandango.com/transaction/ticketing/mobile/jump.aspx?mid=247784&tid=aacbt&sdate=2026-12-23%2B16%3A15&showtimehashcode=stable-hash'}]}]}]}]}};
+  const noId=parseListings(source);assert.equal(noId[0].bookings.length,1);
+  const old=structuredClone(noId);old[0].bookings[0].id='123';
+  const history=stabilizeShowIds(old,{});
+  const current=stabilizeShowIds([...noId,...noId],history.aliases);
+  const merged=listingsForDate(current.theaters,'2026-12-23');
+  assert.equal(merged[0].bookings.length,1);assert.equal(merged[0].bookings[0].id,'123');
+  assert.equal(digestCounts(merged,['aacbt'],showKeys(old)).addedShows,0);
 });
 test('history cannot silently reset on an invalid artifact',()=>{
   assert.throws(()=>storage.validateState('{}'));

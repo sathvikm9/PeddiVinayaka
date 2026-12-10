@@ -32,11 +32,12 @@ export function parseListings(response: any): TheaterListing[] {
         for (const show of amenities.showtimes ?? []) {
           const url = show.ticketingJumpPageURL;
           if (show.type !== "available" || show.expired || show.isSoldOut ||
-              !show.id || !show.dateLocal || !url) continue;
+              !show.dateLocal || !url) continue;
           const parsed = new URL(url, "https://www.fandango.com");
           if (parsed.hostname !== "tickets.fandango.com" || parsed.searchParams.get("mid") !== "247784") continue;
-          bookings.set(String(show.id), {
-            id: String(show.id), localDateTime: show.dateLocal,
+          const id=String(show.id ?? show.showtimeHashCode ?? parsed.searchParams.get('showtimehashcode') ?? `time:${show.dateLocal}:${variant.filmFormatHeader??'Standard'}`);
+          bookings.set(id, {
+            id, localDateTime: show.dateLocal,
             url: parsed.href, format: variant.filmFormatHeader ?? "Standard"
           });
         }
@@ -49,6 +50,19 @@ export function parseListings(response: any): TheaterListing[] {
       bookings: [...bookings.values()]
     }] : [];
   });
+}
+
+export function stabilizeShowIds(listings: TheaterListing[], previousAliases: Record<string,string>): {theaters: TheaterListing[]; aliases: Record<string,string>} {
+  const aliases={...previousAliases};
+  const theaters=listings.map(theater=>({...theater,bookings:theater.bookings.map(show=>{
+    let hash:string|null=null;
+    try{hash=new URL(show.url).searchParams.get('showtimehashcode');}catch{}
+    const key=`${theater.id}:${hash??`time:${show.localDateTime}:${show.format}`}`;
+    const id=aliases[key]??show.id;
+    aliases[key]=id;
+    return {...show,id};
+  })}));
+  return {theaters,aliases};
 }
 
 export function mergeListings(listings: TheaterListing[]): TheaterListing[] {

@@ -4,14 +4,27 @@ Website-only mode. Email transport and mail secrets have been removed.
 `npm start` scans and persists data; it never sends email, even if an old
 caller supplies `--notify`. The old email history is retained for migration.
 
-GitHub Actions is configured for minutes 7 and 37 each hour on standard
-hosted Linux runners. The Mac and Codex are not required. GitHub cron is
-best-effort and can be delayed or missed. Check run history for actual
-`schedule` events instead of assuming an active workflow has executed.
+GitHub Actions uses a 30-minute environment wait timer to hand off to the
+next run. This wait does not allocate a runner. Configure `dada-timer-30m`
+with a 30-minute wait and `dada-timer-test-1m` with a one-minute wait, with
+no required reviewers. A `relay_test` dispatch verifies one handoff; the
+child returns to the normal 30-minute timer. No personal token is needed.
+The Mac and Codex are not required. GitHub can still delay jobs during an
+outage; this is not an exact-time SLA.
+
+Cron at minutes 7 and 37 is a recovery watchdog, not the primary clock.
+It skips while another timer chain is active. Manual refreshes may scan
+without creating another chain. A per-scan concurrency lock protects
+history. Disabling the workflow stops future dispatches; cancel pending
+runs as well to stop immediately. Date expiry also stops handoffs.
 
 The job checks 171 US ZIP-code markets for Dada, Fandango movie 247784,
 and only shows whose actual theater-local date is December 23, 2026.
 It records current totals, additions, coverage, and source failures.
+Available listings do not require a numeric show ID: booking hashes are
+accepted and mapped to historical IDs so source field changes do not
+hide shows or falsely mark old shows as newly added. The small checked-in
+alias file migrates three Cinemark Dallas IDs from the earlier parser.
 
 History is restored from the latest `dada-monitor-state` artifact. The
 first run can use `DADA_INITIAL_STATE`. Invalid or unexpectedly missing
