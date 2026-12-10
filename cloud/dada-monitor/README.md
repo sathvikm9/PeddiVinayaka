@@ -64,5 +64,3 @@ or `history_check_only` to verify restoration without scanning.
 For local seat-map checks, run `npx playwright-core install chromium` once
 or set `PLAYWRIGHT_EXECUTABLE_PATH` to an existing compatible browser.
 The cloud workflow installs Chromium automatically.
-The scan job pins `ubuntu-24.04`, supported by the pinned Playwright
-version, instead of using the moving `ubuntu-latest` image.

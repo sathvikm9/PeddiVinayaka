@@ -49,8 +49,7 @@ jobs:
   digest:
     needs: scheduler
     if: needs.scheduler.outputs.scan == 'true'
-    # Playwright 1.58 supports Ubuntu 24.04, not the moving latest image.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
       group: dada-dec23-scan
