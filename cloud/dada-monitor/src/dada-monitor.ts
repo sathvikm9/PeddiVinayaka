@@ -2,12 +2,10 @@ import "dotenv/config";
 import { readFile, writeFile, rename, mkdir, open, unlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import nodemailer from "nodemailer";
 import { digestCounts, digestText, listingsForDate, mergeListings, parseListings, showKeys, type DigestCounts, type TheaterListing } from "./dada-listings.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const statePath = path.join(root, "state/dada-national.json");
-const recipient = process.env.DADA_EMAIL_TO ?? process.env.EMAIL_TO;
 const base = "https://www.fandango.com";
 const movie = "dada-2026-247784";
 const showDate = "2026-12-23";
@@ -64,7 +62,6 @@ async function save(state: State): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  if (!recipient || recipient.includes(",") || recipient.includes(";")) throw new Error("Configure exactly one Dada email recipient");
   await mkdir(path.dirname(statePath),{recursive:true});
   const lock = `${statePath}.lock`;
   let handle;
@@ -113,26 +110,11 @@ async function main(): Promise<void> {
       showDate, counts, addedTheaterIds, addedShowKeys, previousCheckedAt:previous?.checkedAt,
       knownTheaterIds:[...new Set([...knownTheaters,...theaters.map(t=>t.id)])],
       knownShowKeys:[...new Set([...knownShows,...showKeys(theaters)])]};
-    const isBaseline=process.argv.includes("--baseline");
-    if (!successfulMarkets) {await save({...state,seenTheaterIds:[...seen]});throw new Error("No markets successfully checked; no empty-result email sent");}
-    // Save pending mail before SMTP, so failures retry without losing theater discoveries.
+    if (!successfulMarkets) {await save(state);throw new Error("No markets successfully checked; retaining last good website data");}
+    for(const theater of theaters)seen.add(theater.id);
+    state.seenTheaterIds=[...seen];state.pendingTheaters=[];
     await save(state);
-    if (isBaseline || process.argv.includes("--notify")) {
-      const emailTheaters=theaters;
-      {
-        const smtp=nodemailer.createTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT??587),secure:process.env.SMTP_SECURE==="true",auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS},connectionTimeout:20000,socketTimeout:30000});
-        try {
-          const info=await smtp.sendMail({from:process.env.EMAIL_FROM,to:recipient,
-            subject:`Dada | Dec 23 | ${counts.totalTheaters} theatres, ${counts.totalShows} shows | +${counts.addedTheaters} theatres, +${counts.addedShows} shows`,
-            text:digestText(theaters,counts,state.checkedAt,previous?.checkedAt)+
-              (errors.length?`\n\nPartial scan: ${successfulMarkets}/${markets.length} markets checked. Totals may be incomplete.`:"")});
-          if(!info.accepted?.length)throw new Error("SMTP did not accept recipient");
-          for(const t of emailTheaters) seen.add(t.id);
-          state.seenTheaterIds=[...seen];state.pendingTheaters=pendingTheaters.filter(t=>!seen.has(t.id));state.lastEmailAt=new Date().toISOString();
-          await save(state);console.log(`[email] accepted for ${recipient}; theaters=${emailTheaters.length}`);
-        } finally {smtp.close();}
-      }
-    }
+    console.log('[website-only] Email sending is disabled');
     const report=digestText(theaters,counts,state.checkedAt,previous?.checkedAt);
     await writeFile(path.join(root,"state/dada-current.txt"),report+"\n");
     await writeFile(path.join(root,"state/dada-theaters.txt"),[

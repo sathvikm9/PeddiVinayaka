@@ -6,13 +6,12 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/dada-monitor.js --notify",
+    "start": "node dist/dada-monitor.js",
     "test": "npm run build && node --test tests/*.test.mjs"
   },
-  "dependencies": { "dotenv": "16.6.1", "nodemailer": "7.0.3" },
+  "dependencies": { "dotenv": "16.6.1" },
   "devDependencies": {
     "@types/node": "24.5.2",
-    "@types/nodemailer": "7.0.1",
     "typescript": "5.9.2"
   }
 }
