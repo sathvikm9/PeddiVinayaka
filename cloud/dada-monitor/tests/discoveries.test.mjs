@@ -24,3 +24,9 @@ test('baseline theatres are not all marked new during migration',()=>{
   assert.equal(advanceDiscoveries([theater('A')],[],['A'],second,['A'],first)[0].firstSeenAt,first);
   assert.throws(()=>advanceDiscoveries([],[{...theater('A'),firstSeenAt:'invalid',lastSeenAt:first}],[],second));
 });
+test('migration retains last-scan discoveries even if they temporarily disappear',()=>{
+  const history=advanceDiscoveries([theater('A')],[],['A','B'],second,['B'],first,[theater('A'),theater('B')]);
+  assert.deepEqual(history.map(t=>t.id),['B']);assert.equal(history[0].lastSeenAt,first);
+  const later=advanceDiscoveries([theater('A'),theater('B')],history,['A','B'],second);
+  assert.equal(later[0].firstSeenAt,first);assert.equal(later[0].lastSeenAt,second);
+});

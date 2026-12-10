@@ -114,7 +114,7 @@ async function main(): Promise<void> {
     const addedShowKeys=showKeys(theaters).filter(key=>!knownShows.includes(key));
     const checkedAt=new Date().toISOString();
     const theaterDiscoveries=advanceDiscoveries(theaters,previous?.theaterDiscoveries??[],knownTheaters,checkedAt,
-      previous?.theaterDiscoveries===undefined ? previous?.addedTheaterIds??[] : [],previous?.checkedAt??checkedAt);
+      previous?.theaterDiscoveries===undefined ? previous?.addedTheaterIds??[] : [],previous?.checkedAt??checkedAt,previous?.theaters??[]);
     const seen=new Set(previous?.seenTheaterIds??[]);
     const newlyFound=theaters.filter(t=>!seen.has(t.id));
     const pendingTheaters=mergeListings([...(previous?.pendingTheaters??[]),...newlyFound]);

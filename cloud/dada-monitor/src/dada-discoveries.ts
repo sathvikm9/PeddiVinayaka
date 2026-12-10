@@ -2,7 +2,7 @@ import type {TheaterListing} from './dada-listings.js';
 
 export type TheaterDiscovery = TheaterListing & {firstSeenAt: string; lastSeenAt: string};
 
-export function advanceDiscoveries(current: TheaterListing[], previous: TheaterDiscovery[], knownIds: string[], checkedAt: string, seedIds: string[] = [], seedTime = checkedAt): TheaterDiscovery[] {
+export function advanceDiscoveries(current: TheaterListing[], previous: TheaterDiscovery[], knownIds: string[], checkedAt: string, seedIds: string[] = [], seedTime = checkedAt, seedListings: TheaterListing[] = []): TheaterDiscovery[] {
   if (!Number.isFinite(Date.parse(checkedAt))) throw new Error('Invalid discovery timestamp');
   const history = new Map<string,TheaterDiscovery>();
   for (const theater of previous) {
@@ -10,6 +10,12 @@ export function advanceDiscoveries(current: TheaterListing[], previous: TheaterD
     history.set(theater.id,theater);
   }
   const known = new Set(knownIds), seeds = new Set(seedIds);
+  for (const theater of seedListings) {
+    if (seeds.has(theater.id) && !history.has(theater.id)) {
+      const firstSeenAt = Number.isFinite(Date.parse(seedTime)) ? seedTime : checkedAt;
+      history.set(theater.id,{...theater,firstSeenAt,lastSeenAt:firstSeenAt});
+    }
+  }
   for (const theater of current) {
     const existing = history.get(theater.id);
     if (existing || !known.has(theater.id) || seeds.has(theater.id)) {
