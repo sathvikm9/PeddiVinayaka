@@ -21,6 +21,14 @@ runs as well to stop immediately. Date expiry also stops handoffs.
 The job checks 171 US ZIP-code markets for Dada, Fandango movie 247784,
 and only shows whose actual theater-local date is December 23, 2026.
 It records current totals, additions, coverage, and source failures.
+Each listed show also gets a read-only, isolated guest-browser seat check.
+Verified counts include total, available, unavailable, and their own timestamp.
+Unavailable is total minus available, not a claim of completed ticket sales.
+Failed, restricted, invalid, or timed-out maps are explicitly unavailable;
+previous counts are never reused as fresh data. No seats are selected or held.
+Two workers and an eight-minute budget keep the scan bounded. A source
+403/429 stops further seat-map requests. Browser installation/launch failure
+does not break show discovery or publish fabricated zero counts.
 Available listings do not require a numeric show ID: booking hashes are
 accepted and mapped to historical IDs so source field changes do not
 hide shows or falsely mark old shows as newly added. The small checked-in
@@ -52,3 +60,7 @@ npm start
 No SMTP variables or email credentials are needed. Do not commit state,
 dependencies, or build outputs. Use manual dispatch to refresh immediately
 or `history_check_only` to verify restoration without scanning.
+
+For local seat-map checks, run `npx playwright-core install chromium` once
+or set `PLAYWRIGHT_EXECUTABLE_PATH` to an existing compatible browser.
+The cloud workflow installs Chromium automatically.

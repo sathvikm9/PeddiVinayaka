@@ -96,6 +96,12 @@ jobs:
         working-directory: cloud/dada-monitor
         run: npm test
 
+      - name: Install the read-only seat-map browser
+        if: steps.active.outputs.run == 'true' && inputs.history_check_only != true
+        continue-on-error: true
+        working-directory: cloud/dada-monitor
+        run: npx playwright-core install --with-deps chromium
+
       - name: Scan and update website listings
         id: digest
         if: steps.active.outputs.run == 'true' && inputs.history_check_only != true
@@ -140,6 +146,7 @@ jobs:
                 .addRaw(`Counts: ${JSON.stringify(state.counts)}\n\n`, true)
                 .addRaw(`Coverage: ${state.successfulMarkets}/${state.marketCount} markets\n\n`, true)
                 .addRaw('Mode: website only; no email sending\n\n', true)
+                .addRaw(`Seat coverage: ${JSON.stringify(state.seatSummary || {})}\n\n`, true)
                 .addRaw(`Scan errors: ${(state.errors || []).length}`, true).write();
             }
 

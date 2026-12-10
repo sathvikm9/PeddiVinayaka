@@ -3,6 +3,7 @@ import { readFile, writeFile, rename, mkdir, open, unlink } from "node:fs/promis
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { digestCounts, digestText, listingsForDate, mergeListings, parseListings, showKeys, stabilizeShowIds, type DigestCounts, type TheaterListing } from "./dada-listings.js";
+import {browserSeatReader, enrichSeatCounts} from './dada-seats.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const statePath = path.join(root, "state/dada-national.json");
@@ -19,6 +20,7 @@ type State = {
   counts?: DigestCounts; previousCheckedAt?: string;
   addedTheaterIds?: string[]; addedShowKeys?: string[];
   showIdAliases?: Record<string,string>;
+  seatSummary?: {shows: number; attempted: number; verified: number; unavailable: number};
 };
 let blocked = false;
 let requests = 0;
@@ -101,7 +103,13 @@ async function main(): Promise<void> {
     const migrationAliases: Record<string,string> = JSON.parse(await readFile(path.join(root,'show-id-aliases.json'),'utf8'));
     const historical=stabilizeShowIds(previous?.theaters??[],{...migrationAliases,...previous?.showIdAliases});
     const stabilized=stabilizeShowIds(found,historical.aliases);
-    const theaters=listingsForDate(stabilized.theaters,showDate);
+    const current=listingsForDate(stabilized.theaters,showDate);
+    let reader;
+    try {reader=await browserSeatReader();}
+    catch {console.error('[seats] Browser unavailable; seat counts will be marked unavailable');reader={read:async()=>undefined,close:async()=>{}};}
+    const seatScan=await enrichSeatCounts(current,reader);
+    const theaters=seatScan.theaters;
+    console.log('[seats] '+JSON.stringify(seatScan.summary));
     const previousTheaters=listingsForDate(previous?.theaters??[],showDate);
     const knownTheaters=previous?.showDate===showDate && previous.knownTheaterIds
       ? previous.knownTheaterIds : previousTheaters.map(t=>t.id);
@@ -114,7 +122,7 @@ async function main(): Promise<void> {
     const newlyFound=theaters.filter(t=>!seen.has(t.id));
     const pendingTheaters=mergeListings([...(previous?.pendingTheaters??[]),...newlyFound]);
     const state: State={checkedAt:new Date().toISOString(),seenTheaterIds:[...seen],theaters,pendingTheaters,marketCount:markets.length,successfulMarkets,errors,lastEmailAt:previous?.lastEmailAt,requests,
-      showDate, counts, addedTheaterIds, addedShowKeys, previousCheckedAt:previous?.checkedAt,showIdAliases:stabilized.aliases,
+      showDate, counts, addedTheaterIds, addedShowKeys, previousCheckedAt:previous?.checkedAt,showIdAliases:stabilized.aliases,seatSummary:seatScan.summary,
       knownTheaterIds:[...new Set([...knownTheaters,...theaters.map(t=>t.id)])],
       knownShowKeys:[...new Set([...knownShows,...showKeys(theaters)])]};
     if (!successfulMarkets) {await save(state);throw new Error("No markets successfully checked; retaining last good website data");}

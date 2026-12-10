@@ -19,7 +19,8 @@ function snapshot(state) {
     id:t.id, name:t.name.trim(), city:t.city, state:t.state,
     isNew:newIds.has(t.id),
     shows:t.bookings.filter(s=>s.localDateTime.startsWith('2026-12-23T')).map(s=>({
-      id:s.id,localDateTime:s.localDateTime,isNew:newShows.has(`${t.id}:${s.id}`),bookingUrl:bookingUrl(s,t.id)
+      id:s.id,localDateTime:s.localDateTime,isNew:newShows.has(`${t.id}:${s.id}`),bookingUrl:bookingUrl(s,t.id),
+      format:typeof s.format==='string'?s.format.slice(0,80):undefined,seats:publicSeats(s.seats,state.checkedAt)
     }))
   })).filter(t=>t.shows.length);
   return {
@@ -30,6 +31,16 @@ function snapshot(state) {
       newTheaters:theaters.filter(t=>t.isNew).length,newShows:theaters.reduce((n,t)=>n+t.shows.filter(s=>s.isNew).length,0)},
     theaters
   };
+}
+
+function publicSeats(seats,scanTime) {
+  const checked=Date.parse(seats?.checkedAt);
+  const age=Date.parse(scanTime)-checked;
+  const fresh=Number.isFinite(checked)&&age>=0&&age<=15*60000;
+  if(seats?.status!=='ok'||!fresh||![seats.total,seats.available,seats.unavailable].every(Number.isSafeInteger)||seats.total<=0||seats.available<0||seats.available>seats.total||seats.unavailable!==seats.total-seats.available) {
+    return {status:'unavailable',...(fresh?{checkedAt:seats.checkedAt}:{})};
+  }
+  return {status:'ok',total:seats.total,available:seats.available,unavailable:seats.unavailable,checkedAt:seats.checkedAt};
 }
 
 async function publish({github,context,core}) {
@@ -48,4 +59,4 @@ async function publish({github,context,core}) {
   core.info(`Dashboard updated: ${data.counts.theaters} theaters, ${data.counts.shows} shows`);
 }
 
-module.exports={snapshot,publish};
+module.exports={snapshot,publish,publicSeats};

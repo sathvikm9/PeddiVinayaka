@@ -1,8 +1,12 @@
+export type SeatData = {status: "ok"; total: number; available: number; unavailable: number; checkedAt: string}
+  | {status: "unavailable"; checkedAt: string};
+
 export interface Booking {
   id: string;
   localDateTime: string;
   url: string;
   format: string;
+  seats?: SeatData;
 }
 
 export interface TheaterListing {
