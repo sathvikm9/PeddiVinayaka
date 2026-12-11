@@ -62,9 +62,10 @@ export function stabilizeShowIds(listings: TheaterListing[], previousAliases: Re
   const theaters=listings.map(theater=>({...theater,bookings:theater.bookings.map(show=>{
     let hash:string|null=null;
     try{hash=new URL(show.url).searchParams.get('showtimehashcode');}catch{}
-    const key=`${theater.id}:${hash??`time:${show.localDateTime}:${show.format}`}`;
-    const id=aliases[key]??show.id;
-    aliases[key]=id;
+    // Only a source hash establishes aliases between IDs; clock time alone is not show identity.
+    const key=hash ? `${theater.id}:${hash}` : undefined;
+    const id=key ? aliases[key]??show.id : show.id;
+    if(key)aliases[key]=id;
     return {...show,id};
   })}));
   return {theaters,aliases};

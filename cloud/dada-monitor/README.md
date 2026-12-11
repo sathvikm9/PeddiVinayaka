@@ -35,6 +35,32 @@ have no active booking links. The first migration treats existing known
 theatres as a baseline, preserving any additions from the previous scan.
 The public website keeps each browser's Seen acknowledgements locally;
 one visitor never clears another visitor's unread list.
+
+`showDiscoveries` is a separate append-only ledger for extra showtimes at
+previously known theatres. Each state record stores `theaterId`,
+`theaterName`, `city`, `state`, optional `chainCode`, `show` (a booking),
+`firstSeenAt`, and `lastSeenAt`. Identity is `${theaterId}:${show.id}`, never
+the theatre or clock time alone. Discoveries accumulate across zero-addition
+scans and disappearance. Matching current shows refresh metadata and
+`lastSeenAt` without changing `firstSeenAt`. An entirely new theatre's initial
+lineup belongs only to New theatres; later additional shows at that theatre
+can enter New shows. A baseline does not mark its existing shows new.
+Migration carries only the previous scan's `addedShowKeys`, excluding its
+`addedTheaterIds`, using the previous snapshot even for shows that disappear
+during migration. Invalid discovery timestamps fail instead of resetting
+unread history. Neither ledger is cleared by a visitor's Seen action.
+
+The version 1 public feed adds a flat `showDiscoveries` array containing only
+`key`, `theaterId`, `theaterName`, `city`, `state`, optional sanitized
+`chainCode`, `id`, `localDateTime`, `businessDate`, `overnight`, `firstSeenAt`,
+`lastSeenAt`, `isListed`, and optional `bookingUrl`. Booking links come only
+from the exact show in the current verified listings, through the existing
+URL validator. A missing show remains in the feed with `isListed: false`
+and no booking link, even when its theatre still lists other shows. Existing
+version 1 fields and latest-scan counts keep their meanings. Frontend grouping
+and per-show Seen persistence are implemented separately; acknowledging a
+theatre's current show keys must not suppress later discoveries there.
+
 Available listings do not require a numeric show ID: booking hashes are
 accepted and mapped to historical IDs so source field changes do not
 hide shows or falsely mark old shows as newly added. The small checked-in
@@ -84,7 +110,10 @@ npm start
 source or modify saved state. Regression coverage includes Dallas
 December 24 02:00, 02:50, 03:59 and 03:59:59 acceptance, 04:00 exclusion,
 wrong-date/out-of-window booking URL rejection, and chain-code history
-and publication sanitization. `npm start` performs a live scan.
+and publication sanitization. Show-discovery fixtures cover accumulation,
+zero additions, disappearance, same-clock/different-ID additions, new-theatre
+exclusion, migration, invalid timestamps, and public-field whitelisting.
+`npm start` performs a live scan.
 
 No SMTP variables or email credentials are needed. Do not commit state,
 dependencies, or build outputs. Use manual dispatch to refresh immediately

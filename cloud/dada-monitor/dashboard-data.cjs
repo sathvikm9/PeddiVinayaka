@@ -42,13 +42,23 @@ function snapshot(state) {
     id:t.id,name:t.name.trim(),city:t.city,state:t.state,chainCode:sanitizedChainCode(t.chainCode),firstSeenAt:t.firstSeenAt,lastSeenAt:t.lastSeenAt,
     isListed:current.has(t.id),shows:current.get(t.id)?.shows||[]
   }));
+  const currentShows=new Map(theaters.flatMap(t=>t.shows.map(s=>[`${t.id}:${s.id}`,s])));
+  const showDiscoveries=(state.showDiscoveries||[]).map(entry=>{
+    const key=`${entry.theaterId}:${entry.show.id}`,listed=currentShows.get(key),show=listed||entry.show;
+    return {
+      key,theaterId:entry.theaterId,theaterName:entry.theaterName.trim(),city:entry.city,state:entry.state,
+      chainCode:sanitizedChainCode(entry.chainCode),id:show.id,localDateTime:show.localDateTime,businessDate,
+      overnight:show.localDateTime.slice(0,10)!==businessDate,firstSeenAt:entry.firstSeenAt,lastSeenAt:entry.lastSeenAt,
+      isListed:!!listed,bookingUrl:listed?.bookingUrl
+    };
+  }).filter(show=>isShowForBusinessDate(show.localDateTime,businessDate));
   return {
     version:1, movie:'Dada',year:2026,showDate:businessDate,businessDate,afterMidnightUntil:AFTER_MIDNIGHT_UNTIL,
     checkedAt:state.checkedAt,previousCheckedAt:state.previousCheckedAt||null,
     coverage:{checked:state.successfulMarkets,total:state.marketCount,complete:state.errors.length===0&&state.successfulMarkets===state.marketCount},
     counts:{theaters:theaters.length,shows:theaters.reduce((n,t)=>n+t.shows.length,0),
       newTheaters:theaters.filter(t=>t.isNew).length,newShows:theaters.reduce((n,t)=>n+t.shows.filter(s=>s.isNew).length,0)},
-    theaters,discoveries
+    theaters,discoveries,showDiscoveries
   };
 }
 

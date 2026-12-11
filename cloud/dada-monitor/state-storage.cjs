@@ -3,12 +3,23 @@ const os = require('node:os');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 
+function validDiscoveryTimestamp(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(value) ||
+      !Number.isFinite(Date.parse(value))) return false;
+  return new Date(`${value.slice(0,10)}T00:00:00Z`).toISOString().slice(0,10) === value.slice(0,10);
+}
+
 function validateState(text) {
   const state = JSON.parse(text);
   if (state.showDate !== '2026-12-23' || !Array.isArray(state.knownTheaterIds) ||
       !Array.isArray(state.knownShowKeys) || !Array.isArray(state.theaters) ||
       !Number.isFinite(Date.parse(state.checkedAt))) {
     throw new Error('Missing or incompatible Dada history; refusing to reset counts');
+  }
+  if (state.showDiscoveries !== undefined && (!Array.isArray(state.showDiscoveries) || state.showDiscoveries.some(entry=>
+    !entry?.theaterId || !entry.show?.id || !validDiscoveryTimestamp(entry.firstSeenAt) || !validDiscoveryTimestamp(entry.lastSeenAt) ||
+    Date.parse(entry.firstSeenAt)>Date.parse(entry.lastSeenAt)))) {
+    throw new Error('Invalid show discovery history; refusing to reset the unread ledger');
   }
   return state;
 }

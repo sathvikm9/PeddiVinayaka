@@ -3,7 +3,7 @@ import { readFile, writeFile, rename, mkdir, open, unlink } from "node:fs/promis
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { digestCounts, digestText, listingsForDate, mergeListings, parseListings, showKeys, stabilizeShowIds, type DigestCounts, type TheaterListing } from "./dada-listings.js";
-import {advanceDiscoveries, type TheaterDiscovery} from './dada-discoveries.js';
+import {advanceDiscoveries, advanceShowDiscoveries, type ShowDiscovery, type TheaterDiscovery} from './dada-discoveries.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const statePath = path.join(root, "state/dada-national.json");
@@ -21,6 +21,7 @@ type State = {
   addedTheaterIds?: string[]; addedShowKeys?: string[];
   showIdAliases?: Record<string,string>;
   theaterDiscoveries?: TheaterDiscovery[];
+  showDiscoveries?: ShowDiscovery[];
 };
 let blocked = false;
 let requests = 0;
@@ -115,10 +116,11 @@ async function main(): Promise<void> {
     const checkedAt=new Date().toISOString();
     const theaterDiscoveries=advanceDiscoveries(theaters,previous?.theaterDiscoveries??[],knownTheaters,checkedAt,
       previous?.theaterDiscoveries===undefined ? previous?.addedTheaterIds??[] : [],previous?.checkedAt??checkedAt,previous?.theaters??[]);
+    const showDiscoveries=advanceShowDiscoveries(theaters,previous,knownTheaters,knownShows,checkedAt);
     const seen=new Set(previous?.seenTheaterIds??[]);
     const newlyFound=theaters.filter(t=>!seen.has(t.id));
     const pendingTheaters=mergeListings([...(previous?.pendingTheaters??[]),...newlyFound]);
-    const state: State={checkedAt,seenTheaterIds:[...seen],theaters,pendingTheaters,marketCount:markets.length,successfulMarkets,errors,lastEmailAt:previous?.lastEmailAt,requests,theaterDiscoveries,
+    const state: State={checkedAt,seenTheaterIds:[...seen],theaters,pendingTheaters,marketCount:markets.length,successfulMarkets,errors,lastEmailAt:previous?.lastEmailAt,requests,theaterDiscoveries,showDiscoveries,
       showDate, counts, addedTheaterIds, addedShowKeys, previousCheckedAt:previous?.checkedAt,showIdAliases:stabilized.aliases,
       knownTheaterIds:[...new Set([...knownTheaters,...theaters.map(t=>t.id)])],
       knownShowKeys:[...new Set([...knownShows,...showKeys(theaters)])]};
