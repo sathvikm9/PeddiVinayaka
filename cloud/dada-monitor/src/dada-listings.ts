@@ -1,3 +1,6 @@
+import {isShowForBusinessDate} from "./dada-business-date.cjs";
+export {AFTER_MIDNIGHT_UNTIL,isShowForBusinessDate} from "./dada-business-date.cjs";
+
 export interface Booking {
   id: string;
   localDateTime: string;
@@ -10,6 +13,7 @@ export interface TheaterListing {
   name: string;
   city: string;
   state: string;
+  chainCode?: string;
   address: string;
   url: string;
   bookings: Booking[];
@@ -45,7 +49,8 @@ export function parseListings(response: any): TheaterListing[] {
     }
     return bookings.size ? [{
       id: String(theater.id), name: theater.name, city: theater.city ?? "",
-      state: theater.state ?? "", address: [theater.address1, theater.address2, theater.zip].filter(Boolean).join(", "),
+      state: theater.state ?? "", chainCode: typeof theater.chainCode === "string" ? theater.chainCode : undefined,
+      address: [theater.address1, theater.address2, theater.zip].filter(Boolean).join(", "),
       url: new URL(theater.theaterPageUrl, "https://www.fandango.com").href,
       bookings: [...bookings.values()]
     }] : [];
@@ -70,14 +75,15 @@ export function mergeListings(listings: TheaterListing[]): TheaterListing[] {
   for (const theater of listings) {
     const previous = merged.get(theater.id);
     const bookings = new Map([...(previous?.bookings ?? []), ...theater.bookings].map(show => [show.id, show]));
-    merged.set(theater.id, {...theater, bookings: [...bookings.values()].sort((a,b) => a.localDateTime.localeCompare(b.localDateTime))});
+    merged.set(theater.id, {...theater, chainCode: theater.chainCode ?? previous?.chainCode,
+      bookings: [...bookings.values()].sort((a,b) => a.localDateTime.localeCompare(b.localDateTime))});
   }
   return [...merged.values()].sort((a,b) => a.state.localeCompare(b.state) || a.city.localeCompare(b.city) || a.name.localeCompare(b.name));
 }
 
 export function listingsForDate(listings: TheaterListing[], date: string): TheaterListing[] {
   return mergeListings(listings.flatMap(theater => {
-    const bookings = theater.bookings.filter(show => show.localDateTime.slice(0,10) === date);
+    const bookings = theater.bookings.filter(show => isShowForBusinessDate(show.localDateTime, date));
     return bookings.length ? [{...theater,bookings}] : [];
   }));
 }

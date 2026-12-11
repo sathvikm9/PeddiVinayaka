@@ -30,3 +30,16 @@ test('migration retains last-scan discoveries even if they temporarily disappear
   const later=advanceDiscoveries([theater('A'),theater('B')],history,['A','B'],second);
   assert.equal(later[0].firstSeenAt,first);assert.equal(later[0].lastSeenAt,second);
 });
+test('chain codes persist through discovery updates, missing optional metadata and removed listings',()=>{
+  const listing={...theater('B'),chainCode:'CNMK'};
+  const history=advanceDiscoveries([listing],[],[],first);
+  const later=advanceDiscoveries([theater('B')],history,['B'],second);
+  assert.equal(later[0].chainCode,'CNMK');assert.equal(later[0].firstSeenAt,first);assert.equal(later[0].lastSeenAt,second);
+  const removed=advanceDiscoveries([],later,['B'],second);
+  assert.equal(removed[0].chainCode,'CNMK');
+  const data=dashboard.snapshot({showDate:'2026-12-23',checkedAt:second,successfulMarkets:171,marketCount:171,errors:[],theaters:[],theaterDiscoveries:removed});
+  assert.equal(data.discoveries[0].chainCode,'CNMK');assert.equal(data.discoveries[0].firstSeenAt,first);
+  assert.deepEqual(data.discoveries[0].shows,[]);
+  const updated=advanceDiscoveries([{...listing,chainCode:'GLXY'}],later,['B'],second);
+  assert.equal(updated[0].chainCode,'GLXY');assert.equal(history[0].chainCode,'CNMK');
+});

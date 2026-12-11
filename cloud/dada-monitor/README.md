@@ -19,7 +19,14 @@ history. Disabling the workflow stops future dispatches; cancel pending
 runs as well to stop immediately. Date expiry also stops handoffs.
 
 The job checks 171 US ZIP-code markets for Dada, Fandango movie 247784,
-and only shows whose actual theater-local date is December 23, 2026.
+using only the December 23, 2026 business-day query. `isShowForBusinessDate`
+includes all actual theater-local December 23 times plus December 24
+00:00 through 03:59:59 (including fractional seconds). December 24 04:00
+and later, and all other days, are excluded. Overnight shows must come
+from the existing December 23 query; no December 24 query is added.
+Actual local timestamps, booking URLs, and unique booking IDs are retained,
+not shifted back to December 23. Dallas 02:00 and 02:50 AM December 24
+shows therefore belong to the monitored December 23 business date.
 It records current totals, additions, coverage, and source failures.
 `theaterDiscoveries` is an append-only discovery ledger, retained across
 scans and exported as sanitized `discoveries`. It does not clear when the
@@ -45,6 +52,23 @@ links, totals, coverage, and latest-scan additions. SMTP data and raw
 notification history are excluded. Any failed or incomplete scan retains
 the last good feed instead of replacing it with incomplete counts.
 
+The feed remains `version: 1` with `showDate: '2026-12-23'`, and adds
+`businessDate: '2026-12-23'` and `afterMidnightUntil: '04:00'` globally.
+Each show has the same `businessDate` and a boolean `overnight` flag
+(true only for actual December 24 times). Booking links must use the
+show's actual calendar date in `sdate`, not its business date; explicit
+URL times must also fall within the business-date window. Untrusted or
+mismatched links are omitted without rewriting the show or its identity.
+`checkedAt`, `previousCheckedAt`, known IDs, and discovery first/last-seen
+history retain their existing meanings.
+
+Optional source `chainCode` values are carried through listings, merges,
+and discovery history. Snapshot theaters and discovery entries export only
+trimmed codes of 1-32 ASCII letters, digits, underscores or hyphens;
+missing or invalid codes are omitted. Source codes such as `CNMK`, `GLXY`,
+and unknown valid codes are preserved without chain-name lookups or extra
+API requests, so the frontend can build its own filter options.
+
 The workflow disables itself after December 24 at 12:00 UTC, once the
 monitored date has ended across the US.
 
@@ -55,6 +79,12 @@ npm ci
 npm test
 npm start
 ```
+
+`npm test` builds and runs offline fixtures only; it does not scan the
+source or modify saved state. Regression coverage includes Dallas
+December 24 02:00, 02:50, 03:59 and 03:59:59 acceptance, 04:00 exclusion,
+wrong-date/out-of-window booking URL rejection, and chain-code history
+and publication sanitization. `npm start` performs a live scan.
 
 No SMTP variables or email credentials are needed. Do not commit state,
 dependencies, or build outputs. Use manual dispatch to refresh immediately

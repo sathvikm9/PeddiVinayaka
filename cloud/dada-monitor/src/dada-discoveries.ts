@@ -20,7 +20,7 @@ export function advanceDiscoveries(current: TheaterListing[], previous: TheaterD
     const existing = history.get(theater.id);
     if (existing || !known.has(theater.id) || seeds.has(theater.id)) {
       const firstSeenAt = existing?.firstSeenAt ?? (seeds.has(theater.id) && Number.isFinite(Date.parse(seedTime)) ? seedTime : checkedAt);
-      history.set(theater.id,{...theater,firstSeenAt,lastSeenAt:checkedAt});
+      history.set(theater.id,{...theater,chainCode:theater.chainCode??existing?.chainCode,firstSeenAt,lastSeenAt:checkedAt});
     }
   }
   // Retain discoveries that disappear from current listings until the visitor

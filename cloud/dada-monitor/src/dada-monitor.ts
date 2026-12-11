@@ -99,7 +99,7 @@ async function main(): Promise<void> {
     if (errors.length || successfulMarkets !== markets.length) {
       throw new Error(`Incomplete scan (${successfulMarkets}/${markets.length} markets); retaining the previous verified snapshot. ${errors.join('; ')}`);
     }
-    // Use the actual local date: a 2 AM Dec 24 show can appear on Dec 23's business-day page.
+    // Dec 23's business-day inventory includes Dec 24 shows before 4 AM; keep their actual local timestamps.
     const migrationAliases: Record<string,string> = JSON.parse(await readFile(path.join(root,'show-id-aliases.json'),'utf8'));
     const historical=stabilizeShowIds(previous?.theaters??[],{...migrationAliases,...previous?.showIdAliases});
     const stabilized=stabilizeShowIds(found,historical.aliases);
