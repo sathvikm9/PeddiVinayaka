@@ -18,7 +18,8 @@ test('watchdog and manual refresh do not create competing timer chains', () => {
   assert.equal(scheduler.plan({...base,historyOnly:true}).relay,false);
 });
 test('expiry stops scanning and relaying', () => {
-  const result=scheduler.plan({...base,now:Date.parse('2026-12-24T12:00:00Z')});
+  assert.equal(scheduler.plan({...base,now:Date.parse('2026-12-24T13:59:00Z')}).scan,true);
+  const result=scheduler.plan({...base,now:Date.parse('2026-12-24T14:00:00Z')});
   assert.equal(result.scan,false);assert.equal(result.relay,false);
 });
 test('handoff dispatches the default branch without propagating the short test timer', async () => {

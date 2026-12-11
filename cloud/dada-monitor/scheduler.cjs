@@ -1,4 +1,4 @@
-const STOP_AT = Date.parse('2026-12-24T12:00:00Z');
+const STOP_AT = Date.parse('2026-12-24T14:00:00Z');
 
 function plan({runs, runId, predecessor = '', eventName, historyOnly = false, now = Date.now()}) {
   const parent = /^\d+$/.test(predecessor) ? Number(predecessor) : 0;

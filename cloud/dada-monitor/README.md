@@ -69,8 +69,8 @@ missing or invalid codes are omitted. Source codes such as `CNMK`, `GLXY`,
 and unknown valid codes are preserved without chain-name lookups or extra
 API requests, so the frontend can build its own filter options.
 
-The workflow disables itself after December 24 at 12:00 UTC, once the
-monitored date has ended across the US.
+The workflow disables itself after December 24 at 14:00 UTC, once the
+late-night window has ended across the US, including 4 AM in Hawaii.
 
 Local development:
 

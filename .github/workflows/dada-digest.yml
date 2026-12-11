@@ -63,10 +63,10 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            if (Date.now() >= Date.parse('2026-12-24T12:00:00Z')) {
+            if (Date.now() >= Date.parse('2026-12-24T14:00:00Z')) {
               await github.rest.actions.disableWorkflow({...context.repo, workflow_id: 'dada-digest.yml'});
               core.setOutput('run', 'false');
-              core.info('Dec 23 has ended across the US; schedule disabled.');
+              core.info('Dec 23 late-night listings have ended across the US; schedule disabled.');
             } else {
               core.setOutput('run', 'true');
             }
