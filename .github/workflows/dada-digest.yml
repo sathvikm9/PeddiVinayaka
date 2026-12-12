@@ -2,8 +2,7 @@ name: Dada Dec 23 website updates
 
 on:
   schedule:
-    - cron: '7 * * * *'
-    - cron: '37 * * * *'
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
     inputs:
       history_check_only:
@@ -11,7 +10,7 @@ on:
         type: boolean
         default: false
       relay_test:
-        description: Test one automatic handoff after one minute; subsequent runs use 30 minutes
+        description: Test one automatic handoff after one minute; subsequent runs use normal 15/30-minute Central cadence
         type: boolean
         default: false
       predecessor_run_id:
@@ -30,6 +29,7 @@ jobs:
     outputs:
       scan: ${{ steps.plan.outputs.scan }}
       relay: ${{ steps.plan.outputs.relay }}
+      timer_environment: ${{ steps.plan.outputs.timer_environment }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Avoid duplicate timer chains
@@ -44,6 +44,8 @@ jobs:
             const plan = require('./cloud/dada-monitor/scheduler.cjs').plan({runs:data.workflow_runs, runId:context.runId, predecessor:process.env.PREDECESSOR, eventName:context.eventName, historyOnly:process.env.HISTORY_ONLY === 'true'});
             core.setOutput('scan', String(plan.scan));
             core.setOutput('relay', String(plan.relay));
+            core.setOutput('timer_environment', plan.timerEnvironment);
+            core.info(`Central cadence: ${plan.intervalMinutes} minutes; next target ${plan.nextScanAt}; wait ${plan.delayMinutes} minutes in ${plan.timerEnvironment}.`);
             core.info(plan.existingRunId ? `Existing timer/scan run ${plan.existingRunId}; no duplicate timer will be created.` : 'This run owns the next automatic scan timer.');
 
   digest:
@@ -150,7 +152,7 @@ jobs:
     timeout-minutes: 3
     # GitHub holds this job without allocating a runner or billing the wait.
     # It starts alongside the scan, so scan duration does not add to the timer.
-    environment: ${{ inputs.relay_test == true && 'dada-timer-test-1m' || 'dada-timer-30m' }}
+    environment: ${{ inputs.relay_test == true && 'dada-timer-test-1m' || needs.scheduler.outputs.timer_environment }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Start the next automatic scan

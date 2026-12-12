@@ -1,4 +1,5 @@
 const {AFTER_MIDNIGHT_UNTIL,isShowForBusinessDate}=require('./dist/dada-business-date.cjs');
+const {cadenceFor}=require('./cadence.cjs');
 const businessDate='2026-12-23';
 
 // Publish a whitelist of public listing fields; never publish raw monitor state.
@@ -55,6 +56,8 @@ function snapshot(state) {
   return {
     version:1, movie:'Dada',year:2026,showDate:businessDate,businessDate,afterMidnightUntil:AFTER_MIDNIGHT_UNTIL,
     checkedAt:state.checkedAt,previousCheckedAt:state.previousCheckedAt||null,
+    schedule:{timeZone:'America/Chicago',dayStart:'08:00',dayEnd:'23:00',dayIntervalMinutes:15,nightIntervalMinutes:30},
+    nextCheckAt:cadenceFor(state.checkedAt).nextScanAt,
     coverage:{checked:state.successfulMarkets,total:state.marketCount,complete:state.errors.length===0&&state.successfulMarkets===state.marketCount},
     counts:{theaters:theaters.length,shows:theaters.reduce((n,t)=>n+t.shows.length,0),
       newTheaters:theaters.filter(t=>t.isNew).length,newShows:theaters.reduce((n,t)=>n+t.shows.filter(s=>s.isNew).length,0)},

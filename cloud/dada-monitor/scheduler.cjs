@@ -1,4 +1,5 @@
 const STOP_AT = Date.parse('2026-12-24T14:00:00Z');
+const {cadenceFor}=require('./cadence.cjs');
 
 function plan({runs, runId, predecessor = '', eventName, historyOnly = false, now = Date.now()}) {
   const parent = /^\d+$/.test(predecessor) ? Number(predecessor) : 0;
@@ -6,7 +7,8 @@ function plan({runs, runId, predecessor = '', eventName, historyOnly = false, no
   return {
     scan: now < STOP_AT && (eventName !== 'schedule' || !other),
     relay: now < STOP_AT && !historyOnly && !other,
-    existingRunId: other?.id
+    existingRunId: other?.id,
+    ...cadenceFor(now)
   };
 }
 
@@ -16,8 +18,8 @@ async function handoff({github, context, core, now = Date.now()}) {
   if (workflow.state !== 'active') {core.info('Workflow is disabled; not restarting it.');return false;}
   const {data:repo} = await github.rest.repos.get(context.repo);
   await github.rest.actions.createWorkflowDispatch({...context.repo, workflow_id:'dada-digest.yml', ref:repo.default_branch, inputs:{predecessor_run_id:String(context.runId)}});
-  core.info('Automatically dispatched the next scan and its 30-minute timer.');
+  core.info('Automatically dispatched the next scan with daytime 15-minute / overnight 30-minute Central cadence.');
   return true;
 }
 
-module.exports = {plan, handoff};
+module.exports = {plan, handoff, cadenceFor};

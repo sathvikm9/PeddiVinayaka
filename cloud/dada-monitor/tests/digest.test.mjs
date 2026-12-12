@@ -71,3 +71,9 @@ test('history cannot silently reset on an invalid artifact',()=>{
   assert.throws(()=>storage.validateState('{}'));
   assert.equal(storage.validateState(JSON.stringify({showDate:'2026-12-23',knownTheaterIds:['A'],knownShowKeys:['A:1'],theaters:[],checkedAt:'2026-12-09T23:00:00Z'})).knownShowKeys.length,1);
 });
+test('AMC available Dec 23 inventory survives parsing with source movie and chain IDs',()=>{
+  const url='https://tickets.fandango.com/mobileexpress/seatselection?mid=247784&tid=aaego&sdate=2026-12-23%2B20%3A15';
+  const source={theaterShowtimes:{theaters:[{id:'aaego',name:'AMC Grapevine Mills 24',city:'Grapevine',state:'TX',chainCode:'AMC',isTicketing:true,theaterPageUrl:'/amc-grapevine-mills-24-aaego/theater-page',variants:[{amenityGroups:[{movieID:'247784',movieVariantId:247784,showtimes:[{id:575550181,type:'available',expired:false,isSoldOut:false,dateLocal:'2026-12-23T20:15:00-06:00',ticketingJumpPageURL:url}]}]}]}]}};
+  const listings=listingsForDate(parseListings(source),'2026-12-23');
+  assert.equal(listings.length,1);assert.equal(listings[0].chainCode,'AMC');assert.equal(listings[0].bookings.length,1);assert.equal(listings[0].bookings[0].url,url);
+});
