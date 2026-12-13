@@ -2,14 +2,17 @@ import "dotenv/config";
 import { readFile, writeFile, rename, mkdir, open, unlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from 'node:module';
 import { digestCounts, digestText, listingsForDate, mergeListings, parseListings, showKeys, stabilizeShowIds, type DigestCounts, type TheaterListing } from "./dada-listings.js";
 import {advanceDiscoveries, advanceShowDiscoveries, type ShowDiscovery, type TheaterDiscovery} from './dada-discoveries.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const statePath = path.join(root, "state/dada-national.json");
+const {dateConfig}=createRequire(import.meta.url)('../dates.cjs');
+const config=dateConfig();
+const statePath = path.join(root, 'state',config.stateFile);
 const base = "https://www.fandango.com";
 const movie = "dada-2026-247784";
-const showDate = "2026-12-23";
+const showDate: string = config.date;
 const objective = "US market sweep across all 50 states and DC; ZIP-based results may omit rural theaters or non-Fandango cinemas.";
 type State = {
   checkedAt: string; seenTheaterIds: string[]; theaters: TheaterListing[];
@@ -100,7 +103,7 @@ async function main(): Promise<void> {
     if (errors.length || successfulMarkets !== markets.length) {
       throw new Error(`Incomplete scan (${successfulMarkets}/${markets.length} markets); retaining the previous verified snapshot. ${errors.join('; ')}`);
     }
-    // Dec 23's business-day inventory includes Dec 24 shows before 4 AM; keep their actual local timestamps.
+    // Include next-day shows before 4 AM, retaining actual theatre-local timestamps.
     const migrationAliases: Record<string,string> = JSON.parse(await readFile(path.join(root,'show-id-aliases.json'),'utf8'));
     const historical=stabilizeShowIds(previous?.theaters??[],{...migrationAliases,...previous?.showIdAliases});
     const stabilized=stabilizeShowIds(found,historical.aliases);
@@ -130,9 +133,9 @@ async function main(): Promise<void> {
     await save(state);
     console.log('[website-only] Email sending is disabled');
     const report=digestText(theaters,counts,state.checkedAt,previous?.checkedAt);
-    await writeFile(path.join(root,"state/dada-current.txt"),report+"\n");
-    await writeFile(path.join(root,"state/dada-theaters.txt"),[
-      `Dada (2026) | Dec 23, 2026: ${theaters.length} theaters, ${counts.totalShows} shows`,
+    await writeFile(path.join(root,`state/dada-current-${showDate}.txt`),report+"\n");
+    await writeFile(path.join(root,`state/dada-theaters-${showDate}.txt`),[
+      `Dada (2026) | ${showDate}: ${theaters.length} theaters, ${counts.totalShows} shows`,
       `Checked: ${state.checkedAt}`,
       `Coverage: ${successfulMarkets}/${markets.length} ZIP-code markets. ${objective}`,"",
       ...theaters.map((t,i)=>`${i+1}. ${t.name.trim()} | ${t.city}, ${t.state}`)

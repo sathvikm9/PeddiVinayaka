@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
+const {dateConfig}=require('./dates.cjs');
 
 function validDiscoveryTimestamp(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(value) ||
@@ -9,9 +10,10 @@ function validDiscoveryTimestamp(value) {
   return new Date(`${value.slice(0,10)}T00:00:00Z`).toISOString().slice(0,10) === value.slice(0,10);
 }
 
-function validateState(text) {
+function validateState(text,businessDate) {
+  const config=dateConfig(businessDate);
   const state = JSON.parse(text);
-  if (state.showDate !== '2026-12-23' || !Array.isArray(state.knownTheaterIds) ||
+  if (state.showDate !== config.date || !Array.isArray(state.knownTheaterIds) ||
       !Array.isArray(state.knownShowKeys) || !Array.isArray(state.theaters) ||
       !Number.isFinite(Date.parse(state.checkedAt))) {
     throw new Error('Missing or incompatible Dada history; refusing to reset counts');
@@ -24,10 +26,11 @@ function validateState(text) {
   return state;
 }
 
-async function restore({github, context, core}) {
+async function restore({github, context, core,businessDate}) {
+  const config=dateConfig(businessDate);
   const {owner, repo} = context.repo;
   const artifacts = await github.paginate(github.rest.actions.listArtifactsForRepo, {
-    owner, repo, name: 'dada-monitor-state', per_page: 100
+    owner, repo, name: config.artifact, per_page: 100
   });
   const latest = artifacts.filter(a => !a.expired).sort((a,b) =>
     b.created_at.localeCompare(a.created_at) || b.id-a.id)[0];
@@ -38,24 +41,34 @@ async function restore({github, context, core}) {
     try {
       const zip = path.join(dir,'state.zip');
       fs.writeFileSync(zip,Buffer.from(response.data));
-      text = execFileSync('unzip',['-p',zip,'dada-national.json'],{encoding:'utf8'});
+      text = execFileSync('unzip',['-p',zip,config.stateFile],{encoding:'utf8'});
     } finally {fs.rmSync(dir,{recursive:true,force:true});}
     core.info(`Restored state from artifact ${latest.id}`);
   } else {
-    const runs = await github.rest.actions.listWorkflowRuns({owner,repo,workflow_id:'dada-digest.yml',status:'success',per_page:1});
+    const runs = await github.rest.actions.listWorkflowRuns({owner,repo,workflow_id:config.workflow,status:'success',per_page:1});
     if(runs.data.total_count > 0) throw new Error('Previous cloud history is missing; restore it before resuming');
+    if(config.date!=='2026-12-23') {
+      // A published feed is also evidence of history; never silently re-baseline it.
+      try {
+        await github.rest.repos.getContent({owner,repo,path:config.feedFile,ref:'dada-live-data'});
+        throw new Error('Published history exists but its state artifact is missing; restore it before resuming');
+      } catch(error) {if(error.status!==404)throw error;}
+      core.info(`First scan for ${config.date}; starting its independent history`);
+      return;
+    }
     text = process.env.DADA_INITIAL_STATE;
     if(!text) throw new Error('Initial Dada baseline secret is missing');
     core.info('Restored the existing local baseline for the first cloud run');
   }
-  validateState(text);
+  validateState(text,config.date);
   fs.mkdirSync('cloud/dada-monitor/state',{recursive:true});
-  fs.writeFileSync('cloud/dada-monitor/state/dada-national.json',text);
+  fs.writeFileSync(`cloud/dada-monitor/state/${config.stateFile}`,text);
 }
 
-async function cleanup({github,context,core}) {
+async function cleanup({github,context,core,businessDate}) {
+  const config=dateConfig(businessDate);
   const {owner,repo}=context.repo;
-  const artifacts=await github.paginate(github.rest.actions.listArtifactsForRepo,{owner,repo,name:'dada-monitor-state',per_page:100});
+  const artifacts=await github.paginate(github.rest.actions.listArtifactsForRepo,{owner,repo,name:config.artifact,per_page:100});
   const sorted=artifacts.filter(a=>!a.expired).sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id-a.id);
   for(const artifact of sorted.slice(2)) {
     await github.rest.actions.deleteArtifact({owner,repo,artifact_id:artifact.id});

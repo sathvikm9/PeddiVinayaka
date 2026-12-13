@@ -1,0 +1,167 @@
+name: Dada Dec 26 website updates
+
+on:
+  schedule:
+    - cron: '13 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      history_check_only:
+        description: Validate restored history without scanning or sending email
+        type: boolean
+        default: false
+      relay_test:
+        description: Test one automatic handoff after one minute; subsequent runs use normal 120-minute Central cadence
+        type: boolean
+        default: false
+      predecessor_run_id:
+        description: Previous automatic run; set by the scheduler, leave empty for manual scans
+        type: string
+        default: ''
+
+env:
+  DADA_SHOW_DATE: '2026-12-26'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  scheduler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      scan: ${{ steps.plan.outputs.scan }}
+      relay: ${{ steps.plan.outputs.relay }}
+      timer_environment: ${{ steps.plan.outputs.timer_environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Avoid duplicate timer chains
+        id: plan
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          HISTORY_ONLY: ${{ inputs.history_check_only }}
+          PREDECESSOR: ${{ inputs.predecessor_run_id }}
+        with:
+          script: |
+            const {data} = await github.rest.actions.listWorkflowRuns({...context.repo, workflow_id:'dada-dec26.yml', per_page:100});
+            const plan = require('./cloud/dada-monitor/scheduler.cjs').plan({runs:data.workflow_runs, runId:context.runId, predecessor:process.env.PREDECESSOR, eventName:context.eventName, historyOnly:process.env.HISTORY_ONLY === 'true'});
+            core.setOutput('scan', String(plan.scan));
+            core.setOutput('relay', String(plan.relay));
+            core.setOutput('timer_environment', plan.timerEnvironment);
+            core.info(`Central cadence: ${plan.intervalMinutes} minutes; next target ${plan.nextScanAt}; wait ${plan.delayMinutes} minutes in ${plan.timerEnvironment}.`);
+            core.info(plan.existingRunId ? `Existing timer/scan run ${plan.existingRunId}; no duplicate timer will be created.` : 'This run owns the next automatic scan timer.');
+
+  digest:
+    needs: scheduler
+    if: needs.scheduler.outputs.scan == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: dada-dec26-scan
+      cancel-in-progress: false
+    steps:
+      - name: Check out monitor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Stop when the monitored date is over
+        id: active
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            if (Date.now() >= Date.parse('2026-12-27T14:00:00Z')) {
+              await github.rest.actions.disableWorkflow({...context.repo, workflow_id: 'dada-dec26.yml'});
+              core.setOutput('run', 'false');
+              core.info('Dec 26 late-night listings have ended across the US; schedule disabled.');
+            } else {
+              core.setOutput('run', 'true');
+            }
+
+      - name: Set up Node
+        if: steps.active.outputs.run == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Restore previous scan history
+        if: steps.active.outputs.run == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DADA_INITIAL_STATE: ${{ secrets.DADA_INITIAL_STATE }}
+        with:
+          script: |
+            await require('./cloud/dada-monitor/state-storage.cjs').restore({github, context, core});
+
+      - name: Install dependencies
+        if: steps.active.outputs.run == 'true'
+        working-directory: cloud/dada-monitor
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Build and test monitor
+        if: steps.active.outputs.run == 'true'
+        env:
+          DADA_SHOW_DATE: '2026-12-23'
+        working-directory: cloud/dada-monitor
+        run: npm test
+
+      - name: Scan and update website listings
+        id: digest
+        if: steps.active.outputs.run == 'true' && inputs.history_check_only != true
+        working-directory: cloud/dada-monitor
+        run: npm start
+
+      - name: Persist scan history
+        id: archive
+        if: always() && steps.active.outputs.run == 'true' && inputs.history_check_only != true && hashFiles('cloud/dada-monitor/state/dada-2026-12-26.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dada-monitor-state-2026-12-26
+          path: cloud/dada-monitor/state/dada-2026-12-26.json
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Keep only the two latest history snapshots
+        if: always() && steps.archive.outcome == 'success'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await require('./cloud/dada-monitor/state-storage.cjs').cleanup({github, context, core});
+
+      - name: Publish the dashboard data feed
+        if: steps.digest.outcome == 'success' && steps.active.outputs.run == 'true' && inputs.history_check_only != true && hashFiles('cloud/dada-monitor/state/dada-2026-12-26.json') != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await require('./cloud/dada-monitor/dashboard-data.cjs').publish({github, context, core});
+
+      - name: Write run summary
+        if: always() && steps.active.outputs.run == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = 'cloud/dada-monitor/state/dada-2026-12-26.json';
+            if (fs.existsSync(path)) {
+              const state = JSON.parse(fs.readFileSync(path, 'utf8'));
+              await core.summary.addHeading('Dada - December 26 only')
+                .addRaw(`Checked: ${state.checkedAt}\n\n`, true)
+                .addRaw(`Counts: ${JSON.stringify(state.counts)}\n\n`, true)
+                .addRaw(`Coverage: ${state.successfulMarkets}/${state.marketCount} markets\n\n`, true)
+                .addRaw('Mode: website only; no email sending\n\n', true)
+                .addRaw(`Scan errors: ${(state.errors || []).length}`, true).write();
+            }
+
+  next-scan:
+    needs: scheduler
+    if: needs.scheduler.outputs.relay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    # GitHub holds this job without allocating a runner or billing the wait.
+    # It starts alongside the scan, so scan duration does not add to the timer.
+    environment: ${{ inputs.relay_test == true && 'dada-timer-test-1m' || needs.scheduler.outputs.timer_environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start the next automatic scan
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await require('./cloud/dada-monitor/scheduler.cjs').handoff({github, context, core});
