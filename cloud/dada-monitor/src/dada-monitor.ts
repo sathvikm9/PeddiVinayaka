@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { digestCounts, digestText, listingsForDate, mergeListings, parseListings, showKeys, stabilizeShowIds, type DigestCounts, type TheaterListing } from "./dada-listings.js";
 import {advanceDiscoveries, advanceShowDiscoveries, type ShowDiscovery, type TheaterDiscovery} from './dada-discoveries.js';
 import {planMarkets,rememberMarketZips} from './dada-coverage.js';
+import {sweepMarkets} from './dada-sweep.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const {dateConfig}=createRequire(import.meta.url)('../dates.cjs');
@@ -91,18 +92,7 @@ async function main(): Promise<void> {
     try { previous=JSON.parse(await readFile(statePath,"utf8")); } catch(e:any) {if(e.code!=="ENOENT")throw e;}
     const markets=planMarkets(configuredMarkets,previous);
     if (process.argv.includes("--baseline") && previous) throw new Error("Baseline already exists; refusing to reset notification history");
-    const found: TheaterListing[]=[];
-    const errors: string[]=[];
-    let successfulMarkets=0;
-    // A single request stream limits load and respects a restriction immediately.
-    for (const [name,zip] of markets) {
-      if (blocked) {errors.push(`Remaining markets not scanned after source blocked access`); break;}
-      try {
-        const theaters=await scanMarket(zip,[showDate]);
-        found.push(...theaters); successfulMarkets++;
-        console.log(`[market] ${name}: ${theaters.length} theater/date records`);
-      } catch(e) { errors.push(`${name}: ${e instanceof Error?e.message:String(e)}`); console.error(errors.at(-1)); }
-    }
+    const {found,successfulMarkets,errors}=await sweepMarkets(markets,zip=>scanMarket(zip,[showDate]),()=>blocked,console.log);
     if (errors.length || successfulMarkets !== markets.length) {
       throw new Error(`Incomplete scan (${successfulMarkets}/${markets.length} markets); retaining the previous verified snapshot. ${errors.join('; ')}`);
     }
