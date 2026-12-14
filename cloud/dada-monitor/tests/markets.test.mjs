@@ -16,6 +16,7 @@ test('national coverage includes the four verified December 23 gaps',()=>{
   assert.equal(plan.stateCount,51);
   assert.ok(plan.maxCentroidDistanceMiles<=plan.centroidSpacingMiles);
   assert.ok(plan.postalCentroids>40000);
+  for(const zip of plan.excludedSearchZips||[])assert.ok(!markets.some(m=>m[1]===zip));
 });
 
 test('discovered theatre ZIPs survive disappearance and legacy state migration',()=>{

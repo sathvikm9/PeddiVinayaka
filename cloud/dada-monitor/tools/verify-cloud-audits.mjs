@@ -1,4 +1,5 @@
 import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 const repo='sathvikm9/PeddiVinayaka';
 const gh=args=>execFileSync('gh',args,{encoding:'utf8',maxBuffer:5e6}).trim();
 async function wait(id){
@@ -23,6 +24,7 @@ for(const arg of process.argv.slice(2)){
   }
   const file=day==='23'?'dada.json':`dada-2026-12-${day}.json`;
   const data=JSON.parse(gh(['api',`repos/${repo}/contents/${file}?ref=dada-live-data`,'-H','Accept: application/vnd.github.raw+json']));
-  if(!data.coverage.complete||data.coverage.method!=='geographic-zip-sweep'||data.coverage.total<1309)throw new Error('Full audit was not published');
+  const plan=JSON.parse(readFileSync(new URL('../coverage-plan.json',import.meta.url),'utf8'));
+  if(!data.coverage.complete||data.coverage.method!=='geographic-zip-sweep'||data.coverage.total<plan.marketCount)throw new Error('Full audit was not published');
   console.log(JSON.stringify({date:data.showDate,checkedAt:data.checkedAt,counts:data.counts,coverage:data.coverage}));
 }

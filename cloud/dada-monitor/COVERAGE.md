@@ -4,7 +4,7 @@ The old 175 markets were a manually selected city sample. Successful queries
 did not mean exhaustive US coverage; Gainesville, Ocala, Royal Palm Beach and
 Bellingham demonstrated the gaps. Other dates also missed Regal Royal Park.
 
-The generated plan now contains 1,309 geographic ZIP search centers across
+The generated plan now contains 1,308 geographic ZIP search centers across
 the 50 states and DC. Keeping the original core markets, the generator adds
 centers until each of the 40,977 US postal centroids in the input dataset is
 within 40 miles of a selected center. This is a geographic sampling rule,
@@ -36,4 +36,6 @@ npm test
 
 The deterministic output records input SHA-256 and coverage geometry in
 `coverage-plan.json`; the original city seeds are in `dada-core-markets.json`.
+`coverage-overrides.json` records search centers that Fandango could not service;
+the generator substitutes nearby centers and rechecks all original centroids.
 Postal coordinates: GeoNames, CC BY 4.0, https://www.geonames.org/.

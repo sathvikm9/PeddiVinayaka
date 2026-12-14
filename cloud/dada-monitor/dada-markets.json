@@ -3996,12 +3996,16 @@
     "84734"
   ],
   [
-    "Apache Junction, AZ",
-    "85117"
+    "Gold Canyon, AZ",
+    "85118"
   ],
   [
-    "Arizona City, AZ",
-    "85123"
+    "Casa Grande, AZ",
+    "85130"
+  ],
+  [
+    "Winkelman, AZ",
+    "85192"
   ],
   [
     "Aguila, AZ",
@@ -4040,12 +4044,8 @@
     "85360"
   ],
   [
-    "Bylas, AZ",
-    "85530"
-  ],
-  [
-    "Clifton, AZ",
-    "85533"
+    "Central, AZ",
+    "85531"
   ],
   [
     "Payson, AZ",
@@ -4066,10 +4066,6 @@
   [
     "Bowie, AZ",
     "85605"
-  ],
-  [
-    "Mammoth, AZ",
-    "85618"
   ],
   [
     "Sells, AZ",
@@ -4196,8 +4192,8 @@
     "87520"
   ],
   [
-    "Spaceport City, NM",
-    "87654"
+    "Williamsburg, NM",
+    "87942"
   ],
   [
     "Las Vegas, NM",
@@ -4220,10 +4216,6 @@
     "87832"
   ],
   [
-    "Winston, NM",
-    "87943"
-  ],
-  [
     "Playas, NM",
     "88009"
   ],
@@ -4234,6 +4226,10 @@
   [
     "Columbus, NM",
     "88029"
+  ],
+  [
+    "Glenwood, NM",
+    "88039"
   ],
   [
     "Elida, NM",
