@@ -1,6 +1,7 @@
 const {AFTER_MIDNIGHT_UNTIL,isShowForBusinessDate}=require('./dist/dada-business-date.cjs');
 const {cadenceFor}=require('./cadence.cjs');
 const {dateConfig}=require('./dates.cjs');
+const coveragePlan=require('./coverage-plan.json');
 
 // Publish a whitelist of public listing fields; never publish raw monitor state.
 function bookingUrl(show,theaterId,businessDate) {
@@ -59,7 +60,8 @@ function snapshot(state) {
     checkedAt:state.checkedAt,previousCheckedAt:state.previousCheckedAt||null,
     schedule:{timeZone:'America/Chicago',dayStart:'08:00',dayEnd:'23:00',dayIntervalMinutes:config.intervalMinutes||15,nightIntervalMinutes:config.intervalMinutes||30},
     nextCheckAt:cadenceFor(state.checkedAt,businessDate).nextScanAt,
-    coverage:{checked:state.successfulMarkets,total:state.marketCount,complete:state.errors.length===0&&state.successfulMarkets===state.marketCount},
+    coverage:{checked:state.successfulMarkets,total:state.marketCount,complete:state.errors.length===0&&state.successfulMarkets===state.marketCount,
+      method:coveragePlan.method,exhaustive:false,stateCount:coveragePlan.stateCount,postalCentroids:coveragePlan.postalCentroids,centroidSpacingMiles:coveragePlan.centroidSpacingMiles,source:coveragePlan.attributionUrl},
     counts:{theaters:theaters.length,shows:theaters.reduce((n,t)=>n+t.shows.length,0),
       newTheaters:theaters.filter(t=>t.isNew).length,newShows:theaters.reduce((n,t)=>n+t.shows.filter(s=>s.isNew).length,0)},
     theaters,discoveries,showDiscoveries

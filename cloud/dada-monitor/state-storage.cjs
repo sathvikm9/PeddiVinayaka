@@ -23,6 +23,7 @@ function validateState(text,businessDate) {
     Date.parse(entry.firstSeenAt)>Date.parse(entry.lastSeenAt)))) {
     throw new Error('Invalid show discovery history; refusing to reset the unread ledger');
   }
+  if(state.knownMarketZips!==undefined&&(!Array.isArray(state.knownMarketZips)||state.knownMarketZips.some(zip=>typeof zip!=='string'||!/^\d{5}$/.test(zip))))throw new Error('Invalid remembered theatre ZIP history');
   return state;
 }
 

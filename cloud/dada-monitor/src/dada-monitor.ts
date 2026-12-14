@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from 'node:module';
 import { digestCounts, digestText, listingsForDate, mergeListings, parseListings, showKeys, stabilizeShowIds, type DigestCounts, type TheaterListing } from "./dada-listings.js";
 import {advanceDiscoveries, advanceShowDiscoveries, type ShowDiscovery, type TheaterDiscovery} from './dada-discoveries.js';
+import {planMarkets,rememberMarketZips} from './dada-coverage.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const {dateConfig}=createRequire(import.meta.url)('../dates.cjs');
@@ -25,6 +26,7 @@ type State = {
   showIdAliases?: Record<string,string>;
   theaterDiscoveries?: TheaterDiscovery[];
   showDiscoveries?: ShowDiscovery[];
+  knownMarketZips?: string[];
 };
 let blocked = false;
 let requests = 0;
@@ -84,9 +86,10 @@ async function main(): Promise<void> {
   }
   await handle.writeFile(String(process.pid));
   try {
-    const markets: Array<[string,string]> = JSON.parse(await readFile(path.join(root,"dada-markets.json"),"utf8"));
+    const configuredMarkets: Array<[string,string]> = JSON.parse(await readFile(path.join(root,"dada-markets.json"),"utf8"));
     let previous: State | undefined;
     try { previous=JSON.parse(await readFile(statePath,"utf8")); } catch(e:any) {if(e.code!=="ENOENT")throw e;}
+    const markets=planMarkets(configuredMarkets,previous);
     if (process.argv.includes("--baseline") && previous) throw new Error("Baseline already exists; refusing to reset notification history");
     const found: TheaterListing[]=[];
     const errors: string[]=[];
@@ -126,7 +129,8 @@ async function main(): Promise<void> {
     const state: State={checkedAt,seenTheaterIds:[...seen],theaters,pendingTheaters,marketCount:markets.length,successfulMarkets,errors,lastEmailAt:previous?.lastEmailAt,requests,theaterDiscoveries,showDiscoveries,
       showDate, counts, addedTheaterIds, addedShowKeys, previousCheckedAt:previous?.checkedAt,showIdAliases:stabilized.aliases,
       knownTheaterIds:[...new Set([...knownTheaters,...theaters.map(t=>t.id)])],
-      knownShowKeys:[...new Set([...knownShows,...showKeys(theaters)])]};
+      knownShowKeys:[...new Set([...knownShows,...showKeys(theaters)])],
+      knownMarketZips:rememberMarketZips([...(previous?.theaters??[]),...theaters],previous?.knownMarketZips)};
     if (!successfulMarkets) {await save(state);throw new Error("No markets successfully checked; retaining last good website data");}
     for(const theater of theaters)seen.add(theater.id);
     state.seenTheaterIds=[...seen];state.pendingTheaters=[];

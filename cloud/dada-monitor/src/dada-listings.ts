@@ -14,6 +14,7 @@ export interface TheaterListing {
   city: string;
   state: string;
   chainCode?: string;
+  zip?: string;
   address: string;
   url: string;
   bookings: Booking[];
@@ -50,6 +51,7 @@ export function parseListings(response: any): TheaterListing[] {
     return bookings.size ? [{
       id: String(theater.id), name: theater.name, city: theater.city ?? "",
       state: theater.state ?? "", chainCode: typeof theater.chainCode === "string" ? theater.chainCode : undefined,
+      zip: typeof theater.zip==='string'&&/^\d{5}$/.test(theater.zip)?theater.zip:undefined,
       address: [theater.address1, theater.address2, theater.zip].filter(Boolean).join(", "),
       url: new URL(theater.theaterPageUrl, "https://www.fandango.com").href,
       bookings: [...bookings.values()]
@@ -76,7 +78,7 @@ export function mergeListings(listings: TheaterListing[]): TheaterListing[] {
   for (const theater of listings) {
     const previous = merged.get(theater.id);
     const bookings = new Map([...(previous?.bookings ?? []), ...theater.bookings].map(show => [show.id, show]));
-    merged.set(theater.id, {...theater, chainCode: theater.chainCode ?? previous?.chainCode,
+    merged.set(theater.id, {...theater, chainCode: theater.chainCode ?? previous?.chainCode,zip:theater.zip??previous?.zip,
       bookings: [...bookings.values()].sort((a,b) => a.localDateTime.localeCompare(b.localDateTime))});
   }
   return [...merged.values()].sort((a,b) => a.state.localeCompare(b.state) || a.city.localeCompare(b.city) || a.name.localeCompare(b.name));
