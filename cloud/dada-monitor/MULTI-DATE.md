@@ -1,5 +1,10 @@
 # Dada December 23–27
 
+Coverage: 175 ZIP-code markets. A December 13 audit against the owner's
+147-theatre / 237-show reference located four missing theatres in Gainesville,
+Ocala, Royal Palm Beach, and Bellingham. Their markets are now explicit scan
+targets. ZIP-based discovery is still not a guarantee of every US cinema.
+
 All updates are website-only. Each workflow restores and preserves its own
 discovery history, publishes its own feed on `dada-live-data`, and stops after
 its business day has ended in every US timezone. Browser Seen history is also

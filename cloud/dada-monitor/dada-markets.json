@@ -12,6 +12,7 @@
   ["Wilmington, DE", "19801"], ["Dover, DE", "19901"], ["Washington, DC", "20001"],
   ["Miami, FL", "33130"], ["Orlando, FL", "32801"], ["Tampa, FL", "33602"],
   ["Jacksonville, FL", "32202"], ["Tallahassee, FL", "32301"], ["Pensacola, FL", "32501"],
+  ["Gainesville, FL", "32601"], ["Ocala, FL", "34471"], ["Royal Palm Beach, FL", "33411"],
   ["Atlanta, GA", "30303"], ["Savannah, GA", "31401"], ["Augusta, GA", "30901"],
   ["Honolulu, HI", "96813"], ["Kahului, HI", "96732"],
   ["Boise, ID", "83702"], ["Idaho Falls, ID", "83402"],
@@ -56,6 +57,7 @@
   ["Burlington, VT", "05401"],
   ["Ashburn, VA", "20148"], ["Richmond, VA", "23219"], ["Virginia Beach, VA", "23451"], ["Roanoke, VA", "24011"], ["Charlottesville, VA", "22902"],
   ["Seattle, WA", "98101"], ["Bellevue, WA", "98004"], ["Tacoma, WA", "98402"], ["Spokane, WA", "99201"], ["Tri-Cities, WA", "99336"],
+  ["Bellingham, WA", "98225"],
   ["Charleston, WV", "25301"], ["Morgantown, WV", "26505"],
   ["Milwaukee, WI", "53202"], ["Madison, WI", "53703"], ["Green Bay, WI", "54301"],
   ["Cheyenne, WY", "82001"], ["Casper, WY", "82601"]
