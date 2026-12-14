@@ -38,4 +38,8 @@ The deterministic output records input SHA-256 and coverage geometry in
 `coverage-plan.json`; the original city seeds are in `dada-core-markets.json`.
 `coverage-overrides.json` records search centers that Fandango could not service;
 the generator substitutes nearby centers and rechecks all original centroids.
+For Apache Junction and Arizona City, Fandango accepts the older 852xx ZIP
+equivalents rather than the current 851xx codes. Explicit, request-tested aliases
+preserve their geographic search points; the same mapping applies to remembered
+theatre ZIPs. These aliases do not change any theatre's displayed address.
 Postal coordinates: GeoNames, CC BY 4.0, https://www.geonames.org/.

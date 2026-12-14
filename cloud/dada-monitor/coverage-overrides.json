@@ -1,4 +1,5 @@
 {
   "unsupportedSearchZips": ["85117", "85123", "87654"],
+  "searchZipAliases": {"85117": "85217", "85118": "85218", "85122": "85222", "85123": "85223"},
   "reason": "Fandango returned unable to retrieve movie showtimes for these search centers in the December 14 UTC audit. This is not a statement that the postal codes themselves are invalid. The generator substitutes nearby centers and revalidates the original centroid geometry."
 }

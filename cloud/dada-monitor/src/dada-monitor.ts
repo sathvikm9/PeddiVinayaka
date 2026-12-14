@@ -90,7 +90,8 @@ async function main(): Promise<void> {
     const configuredMarkets: Array<[string,string]> = JSON.parse(await readFile(path.join(root,"dada-markets.json"),"utf8"));
     let previous: State | undefined;
     try { previous=JSON.parse(await readFile(statePath,"utf8")); } catch(e:any) {if(e.code!=="ENOENT")throw e;}
-    const markets=planMarkets(configuredMarkets,previous);
+    const overrides=JSON.parse(await readFile(path.join(root,'coverage-overrides.json'),'utf8'));
+    const markets=planMarkets(configuredMarkets,previous,overrides.searchZipAliases);
     if (process.argv.includes("--baseline") && previous) throw new Error("Baseline already exists; refusing to reset notification history");
     const {found,successfulMarkets,errors}=await sweepMarkets(markets,zip=>scanMarket(zip,[showDate]),()=>blocked,console.log);
     if (errors.length || successfulMarkets !== markets.length) {

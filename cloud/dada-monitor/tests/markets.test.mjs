@@ -36,3 +36,11 @@ test('market configuration retains all states/DC with valid unique ZIP codes',()
   }
   assert.equal(states.size,51);assert.ok(states.has('DC'));
 });
+
+test('provider ZIP mappings also apply to remembered theatre locations',()=>{
+  assert.deepEqual(planMarkets([['Apache Junction, AZ','85217']],{knownMarketZips:['85117','85123']},{'85117':'85217','85123':'85223'}).map(m=>m[1]),['85217','85223']);
+  for(const [source,target] of Object.entries(plan.searchZipAliases)){
+    assert.match(source,/^\d{5}$/);assert.match(target,/^\d{5}$/);
+    assert.ok(!markets.some(m=>m[1]===source));
+  }
+});

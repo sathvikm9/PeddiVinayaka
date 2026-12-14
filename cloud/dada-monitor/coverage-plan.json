@@ -12,6 +12,12 @@
     "85123",
     "87654"
   ],
+  "searchZipAliases": {
+    "85117": "85217",
+    "85118": "85218",
+    "85122": "85222",
+    "85123": "85223"
+  },
   "exhaustive": false,
   "source": "https://download.geonames.org/export/zip/US.zip",
   "sourceSha256": "7e361d9b0bf25d32d5cd591460f12d98151b6a0563f4f578eb96696b1e6f16b6",
