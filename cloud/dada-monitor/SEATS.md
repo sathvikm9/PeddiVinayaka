@@ -30,3 +30,8 @@ The first cloud test on December 15 at 05:35 UTC attempted all 290 listed
 shows: 216 consistent, 18 capacity discrepancies and 56 unknown. Diagnostic
 logs contain validation categories and aggregate seat types/statuses only.
 The separate feed and seven-day workflow artifact make each batch auditable.
+
+A second cloud run reproduced those totals. Of the 56 unknown maps, 51
+included an undocumented `O` status, one disagreed with its available count,
+and four returned source errors. Unknown statuses are intentionally not
+interpreted as available or sold without verified semantics.
