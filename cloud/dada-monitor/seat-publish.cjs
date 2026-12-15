@@ -1,0 +1,28 @@
+const {DATE,publicRecord}=require('./seat-counts.cjs');
+const FILE='dada-seats-2026-12-23.json';
+
+function snapshot(input){
+  if(input?.version!==1||input.movieId!=='247784'||input.showDate!==DATE||input.intervalHours!==6||!Array.isArray(input.records)||!['startedAt','checkedAt','sourceCheckedAt','nextCheckAt'].every(k=>Number.isFinite(Date.parse(input[k]))))throw Error('Invalid seat feed');
+  const records=input.records.map(publicRecord),keys=new Set();
+  for(const r of records){const key=`${r.theaterId}:${r.showId}`;if(keys.has(key))throw Error('Duplicate seat result');keys.add(key);}
+  const summary={shows:records.length,uniqueMaps:input.summary.uniqueMaps,attempted:input.summary.attempted,verified:records.filter(r=>r.status==='ok').length,availabilityOnly:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:input.summary.accessRestricted===true};
+  if(![summary.uniqueMaps,summary.attempted].every(n=>Number.isSafeInteger(n)&&n>=0)||summary.attempted>summary.uniqueMaps||summary.uniqueMaps>records.length)throw Error('Invalid attempt summary');
+  return {version:1,movieId:'247784',showDate:DATE,intervalHours:6,startedAt:input.startedAt,checkedAt:input.checkedAt,sourceCheckedAt:input.sourceCheckedAt,nextCheckAt:input.nextCheckAt,summary,records};
+}
+
+async function publishSeatFeed({github,context,core,filePath}){
+  const data=snapshot(JSON.parse(require('node:fs').readFileSync(filePath,'utf8')));
+  const {owner,repo}=context.repo;
+  for(let attempt=0;attempt<5;attempt++){
+    const parent=(await github.rest.git.getRef({owner,repo,ref:'heads/dada-live-data'})).data.object.sha;
+    const base=(await github.rest.git.getCommit({owner,repo,commit_sha:parent})).data.tree.sha;
+    const tree=await github.rest.git.createTree({owner,repo,base_tree:base,tree:[{path:FILE,mode:'100644',type:'blob',content:JSON.stringify(data)}]});
+    const commit=await github.rest.git.createCommit({owner,repo,message:`Dada Dec 23 seat snapshot ${data.checkedAt}`,tree:tree.data.sha,parents:[parent]});
+    try{await github.rest.git.updateRef({owner,repo,ref:'heads/dada-live-data',sha:commit.data.sha,force:false});break;}
+    catch(error){if(![409,422].includes(error.status)||attempt===4)throw error;}
+  }
+  core.info(`Seat-only feed published: ${JSON.stringify(data.summary)}`);
+  if(data.summary.unavailable||data.summary.availabilityOnly)core.warning('Some seat maps have unavailable or inconsistent totals; the website must not treat these as exact booked counts.');
+  await core.summary.addHeading('Dada Dec 23 six-hour seat scan').addRaw(`Checked: ${data.checkedAt}\n\n${JSON.stringify(data.summary)}\n\nNext scheduled slot: ${data.nextCheckAt}\n\nNo emails, holds, ticket selection or purchases.`,true).write();
+}
+module.exports={FILE,snapshot,publishSeatFeed};

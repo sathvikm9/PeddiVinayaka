@@ -1,0 +1,61 @@
+name: Dada Dec 23 six-hour seat snapshots
+
+on:
+  schedule:
+    - cron: '20 0,6,12,18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: dada-dec23-seats
+  cancel-in-progress: false
+
+jobs:
+  seats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Stop after the Dec 23 late-night window
+        id: active
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const active=Date.now()<Date.parse('2026-12-24T14:00:00Z');
+            core.setOutput('run',String(active));
+            if(!active)await github.rest.actions.disableWorkflow({...context.repo,workflow_id:'dada-seats-dec23.yml'});
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: steps.active.outputs.run == 'true'
+        with:
+          node-version: '22'
+      - name: Test read-only seat parsing and publication
+        if: steps.active.outputs.run == 'true'
+        run: node --test cloud/dada-monitor/tests/seat-*.test.mjs
+      - name: Read the current complete Dec 23 listings
+        if: steps.active.outputs.run == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const result=await github.rest.repos.getContent({...context.repo,path:'dada.json',ref:'dada-live-data'});
+            if(!result.data.content)throw Error('Published inventory could not be read');
+            const fs=require('node:fs');fs.mkdirSync('cloud/dada-monitor/state',{recursive:true});
+            fs.writeFileSync('cloud/dada-monitor/state/seat-input-dec23.json',Buffer.from(result.data.content,'base64'));
+      - name: Read seat previews without entering checkout
+        if: steps.active.outputs.run == 'true'
+        run: node cloud/dada-monitor/seat-scan.cjs cloud/dada-monitor/state/seat-input-dec23.json cloud/dada-monitor/state/dada-seats-dec23.json
+      - name: Publish only the separate seat feed
+        if: steps.active.outputs.run == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            await require('./cloud/dada-monitor/seat-publish.cjs').publishSeatFeed({github,context,core,filePath:'cloud/dada-monitor/state/dada-seats-dec23.json'});
+      - name: Save the server scan report
+        if: steps.active.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dada-dec23-seat-report
+          path: cloud/dada-monitor/state/dada-seats-dec23.json
+          retention-days: 7

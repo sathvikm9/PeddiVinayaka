@@ -1,0 +1,58 @@
+const {DATE,parseSeatCounts,publicRecord}=require('./seat-counts.cjs');
+const fs=require('node:fs');
+
+function jobsFrom(input){
+  if(input?.version!==1||input.showDate!==DATE||!Array.isArray(input.theaters)||!Number.isFinite(Date.parse(input.checkedAt))||input.coverage?.complete!==true||input.coverage?.method!=='geographic-zip-sweep')throw Error('Complete current Dec 23 inventory required');
+  const jobs=[],seen=new Set();
+  for(const t of input.theaters)for(const s of t.shows??[]){
+    if(typeof t.id!=='string'||typeof s.id!=='string')throw Error('Invalid show identity');
+    const time=String(s.localDateTime),local=time.slice(0,19);
+    if(!/^2026-12-(23|24)T\d\d:\d\d:\d\d/.test(time)||local<'2026-12-23T00:00:00'||local>='2026-12-24T04:00:00')throw Error('Out-of-date show inventory');
+    const key=`${t.id}:${s.id}`;if(seen.has(key))throw Error('Duplicate listing');seen.add(key);
+    let hash=null;
+    try{const url=new URL(s.bookingUrl),candidate=url.searchParams.get('showtimehashcode');
+      if(url.protocol==='https:'&&url.hostname==='tickets.fandango.com'&&!url.username&&!url.password&&url.searchParams.get('mid')==='247784'&&url.searchParams.get('tid')?.toLowerCase()===t.id.toLowerCase()&&/^v2-[a-zA-Z0-9_-]+$/.test(candidate)&&url.searchParams.get('sdate')?.slice(0,10)===time.slice(0,10))hash=candidate;
+    }catch{}
+    jobs.push({theaterId:t.id,showId:s.id,localDateTime:s.localDateTime,hash});
+  }
+  return jobs;
+}
+
+async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promise(r=>setTimeout(r,ms)),budgetMs=10*60000}={}){
+  const jobs=jobsFrom(input),startedAt=new Date(now()).toISOString(),deadline=now()+budgetMs;
+  if(now()-Date.parse(input.checkedAt)>3*3600000||Date.parse(input.checkedAt)>now()+5*60000)throw Error('Showtime inventory is stale or future-dated');
+  const unique=new Map();for(const job of jobs){if(!job.hash)continue;const key=`${job.theaterId}:${job.hash}`;if(!unique.has(key))unique.set(key,job);}
+  const queue=[...unique],results=new Map();let cursor=0,restricted=false,attempted=0;
+  async function read(job){
+    for(let attempt=0;attempt<2;attempt++){
+      if(restricted)return {status:'unavailable',reason:'access-restricted'};
+      const timeout=Math.min(20000,deadline-now());if(timeout<=0)return {status:'unavailable',reason:'not-checked'};
+      try{
+        const url=`https://www.fandango.com/napi/seatMap/${encodeURIComponent(job.hash)}`;
+        const response=await fetchImpl(url,{headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest',Referer:'https://www.fandango.com/dada-2026-247784/movie-overview'},signal:AbortSignal.timeout(timeout)});
+        if([403,429].includes(response.status)){restricted=true;return {status:'unavailable',reason:'access-restricted'};}
+        if(!response.ok){if(attempt===0&&[408,500,502,503,504].includes(response.status)&&!restricted){await pause(1000);continue;}return {status:'unavailable',reason:'source-error'};}
+        let body;try{body=await response.json();}catch{return {status:'unavailable',reason:'invalid-map'};}
+        try{return parseSeatCounts(body,job.theaterId);}catch{return {status:'unavailable',reason:'invalid-map'};}
+      }catch{if(attempt===0&&!restricted&&now()<deadline){await pause(1000);continue;}return {status:'unavailable',reason:'source-error'};}
+    }
+  }
+  async function worker(){
+    while(cursor<queue.length){const [key,job]=queue[cursor++];
+      const result=restricted?{status:'unavailable',reason:'access-restricted'}:now()>=deadline?{status:'unavailable',reason:'not-checked'}:(attempted++,await read(job));
+      results.set(key,{...result,checkedAt:new Date(now()).toISOString()});
+    }
+  }
+  await Promise.all([worker(),worker()]);
+  const records=jobs.map(job=>publicRecord({...job,...(job.hash?results.get(`${job.theaterId}:${job.hash}`):{status:'unavailable',reason:'not-checked',checkedAt:new Date(now()).toISOString()})}));
+  const checkedAt=new Date(now()).toISOString(),hour=6*3600000;
+  const nextCheckAt=new Date(Math.floor((now()-20*60000)/hour)*hour+hour+20*60000).toISOString();
+  return {version:1,movieId:'247784',showDate:DATE,startedAt,checkedAt,sourceCheckedAt:input.checkedAt,nextCheckAt,intervalHours:6,
+    summary:{shows:records.length,uniqueMaps:unique.size,attempted,verified:records.filter(r=>r.status==='ok').length,availabilityOnly:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:restricted},records};
+}
+
+if(require.main===module){
+  const input=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+  scanSeats(input).then(data=>{fs.writeFileSync(process.argv[3],JSON.stringify(data));console.log(JSON.stringify({checkedAt:data.checkedAt,summary:data.summary}));}).catch(error=>{console.error(error.message);process.exitCode=1;});
+}
+module.exports={jobsFrom,scanSeats};
