@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const {snapshotTheaters,attachSavedInventory}=require('../seat-inventory.cjs');
-const {boxofficeData,reportSvg}=require('../boxoffice-report.cjs');
+const {boxofficeData,reportSvg,reportTime,showDateLine}=require('../boxoffice-report.cjs');
 const {sendReport}=require('../send-boxoffice-report.cjs');
 const record=(id,state)=>({theaterId:id,showId:'1',hash:'v2-'+id,localDateTime:'2026-12-23T17:00:00-06:00',status:state||'ok',groups:{standard:{total:261,reserved:106},wheelchair:{total:5,reserved:0},companion:{total:5,reserved:0}},allSeatPricing:{estimatedGrossCents:174052}});
 const theatre=(id,state)=>({id,name:'Regal & '+id,city:'Test',state,chainCode:'REGL',shows:[{id:'1',localDateTime:'2026-12-23T17:00:00-06:00'}]});
@@ -17,6 +17,20 @@ test('boxoffice scope is the exact checked inventory; private fields are exclude
 test('report is weighted across all mapped types, unknown is not zero, states sort alphabetically',()=>{
   const d=fixture(),out=boxofficeData(d);assert.equal(out.totals.booked,212);assert.equal(out.totals.capacity,542);assert.equal(out.totals.grossCents,348104);assert.equal(out.totals.shows,3);assert.equal(out.totals.known,2);assert.deepEqual(out.states.map(s=>s.name),['AL','TX']);
   const svg=reportSvg(d);assert.match(svg,/39.1%/);assert.match(svg,/Regal &amp; a/);assert.doesNotMatch(svg,/FORMAT BREAKDOWN|watermark/i);
+});
+test('white report uses the artwork PNG, revised headings and requested summaries, without removed footer copy',()=>{
+  const d=fixture(),svg=reportSvg(d);assert.match(svg,/fill="#ffffff"/);assert.match(svg,/data:image\/png;base64,/);
+  for(const label of ['USA BOXOFFICE','Premiers - December 23rd shows','TOTAL GROSS','TICKETS BOOKED','TOTAL OCCUPANCY','THEATRES &amp; SHOWS','CHAIN SUMMARY'])assert.ok(svg.includes(label),label);
+  assert.match(svg,/\$3,481\.04/);assert.equal((svg.match(/>TOTAL<\/text>/g)||[]).length,2);
+  assert.doesNotMatch(svg,/USA BOXOFFICE SNAPSHOT|RESERVED-SEAT ESTIMATES|ALL SEAT TYPES|MAP COVERAGE|Reserved\/held places|Missing maps are unknown/i);
+  assert.deepEqual(boxofficeData(d).totals,boxofficeData(d).states.reduce((a,s)=>{for(const k of Object.keys(a))a[k]+=s[k];return a;},Object.fromEntries(Object.keys(boxofficeData(d).totals).map(k=>[k,0]))));
+  assert.deepEqual(boxofficeData(d).totals,boxofficeData(d).chains.reduce((a,s)=>{for(const k of Object.keys(a))a[k]+=s[k];return a;},Object.fromEntries(Object.keys(boxofficeData(d).totals).map(k=>[k,0]))));
+});
+test('report date labels use actual Central scan time and date ordinals, not the scheduled slot',()=>{
+  assert.equal(reportTime('2026-12-16T03:00:00Z'),'Dec 15th, 2026 9:00pm CST');
+  assert.equal(reportTime('2026-12-16T03:07:00Z'),'Dec 15th, 2026 9:07pm CST');
+  assert.equal(showDateLine('2026-12-24'),'December 24th shows');
+  assert.match(reportTime('2026-12-11T17:00:00Z'),/Dec 11th,/);
 });
 test('report-only recovery requires the original source timestamp, never current inventory',async()=>{
   const d=fixture();delete d.boxofficeTheaters;
