@@ -18,7 +18,7 @@ function jobsFrom(input){
   return jobs;
 }
 
-async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promise(r=>setTimeout(r,ms)),budgetMs=10*60000}={}){
+async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promise(r=>setTimeout(r,ms)),budgetMs=10*60000,onInvalidMap=()=>{}}={}){
   const jobs=jobsFrom(input),startedAt=new Date(now()).toISOString(),deadline=now()+budgetMs;
   if(now()-Date.parse(input.checkedAt)>3*3600000||Date.parse(input.checkedAt)>now()+5*60000)throw Error('Showtime inventory is stale or future-dated');
   const unique=new Map();for(const job of jobs){if(!job.hash)continue;const key=`${job.theaterId}:${job.hash}`;if(!unique.has(key))unique.set(key,job);}
@@ -33,7 +33,11 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
         if([403,429].includes(response.status)){restricted=true;return {status:'unavailable',reason:'access-restricted'};}
         if(!response.ok){if(attempt===0&&[408,500,502,503,504].includes(response.status)&&!restricted){await pause(1000);continue;}return {status:'unavailable',reason:'source-error'};}
         let body;try{body=await response.json();}catch{return {status:'unavailable',reason:'invalid-map'};}
-        try{return parseSeatCounts(body,job.theaterId);}catch{return {status:'unavailable',reason:'invalid-map'};}
+        try{return parseSeatCounts(body,job.theaterId);}catch(error){
+          const counter=key=>Array.isArray(body?.seats)?body.seats.reduce((out,s)=>{const value=String(s?.[key]).slice(0,40);out[value]=(out[value]||0)+1;return out;},{}):{};
+          onInvalidMap({theaterId:job.theaterId,validation:error.message,reportedTotal:body?.totalSeatCount,reportedAvailable:body?.totalAvailableSeatCount,mappedTotal:Array.isArray(body?.seats)?body.seats.length:null,statuses:counter('status'),types:counter('type')});
+          return {status:'unavailable',reason:'invalid-map'};
+        }
       }catch{if(attempt===0&&!restricted&&now()<deadline){await pause(1000);continue;}return {status:'unavailable',reason:'source-error'};}
     }
   }
@@ -53,6 +57,7 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
 
 if(require.main===module){
   const input=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
-  scanSeats(input).then(data=>{fs.writeFileSync(process.argv[3],JSON.stringify(data));console.log(JSON.stringify({checkedAt:data.checkedAt,summary:data.summary}));}).catch(error=>{console.error(error.message);process.exitCode=1;});
+  const diagnostics=[];
+  scanSeats(input,{onInvalidMap:item=>diagnostics.push(item)}).then(data=>{fs.writeFileSync(process.argv[3],JSON.stringify(data));console.log(JSON.stringify({checkedAt:data.checkedAt,summary:data.summary,validationFailures:diagnostics}));}).catch(error=>{console.error(error.message);process.exitCode=1;});
 }
 module.exports={jobsFrom,scanSeats};
