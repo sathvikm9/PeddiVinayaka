@@ -1,6 +1,7 @@
 const {DATE,parseSeatCounts,publicRecord}=require('./seat-counts.cjs');
 const fs=require('node:fs');
 const {SCHEDULE_CST,nextSeatCheck}=require('./seat-schedule.cjs');
+const {snapshotTheaters}=require('./seat-inventory.cjs');
 
 function jobsFrom(input){
   if(input?.version!==1||input.showDate!==DATE||!Array.isArray(input.theaters)||!Number.isFinite(Date.parse(input.checkedAt))||input.coverage?.complete!==true||input.coverage?.method!=='geographic-zip-sweep')throw Error('Complete current Dec 23 inventory required');
@@ -69,7 +70,7 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
   const checkedAt=new Date(now()).toISOString();
   const nextCheckAt=nextSeatCheck(now());
   return {version:3,movieId:'247784',showDate:DATE,startedAt,checkedAt,sourceCheckedAt:input.checkedAt,nextCheckAt,scheduleCst:SCHEDULE_CST,
-    summary:{shows:records.length,uniqueMaps:unique.size,attempted,rechecked,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:restricted},records};
+    summary:{shows:records.length,uniqueMaps:unique.size,attempted,rechecked,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:restricted},records,boxofficeTheaters:snapshotTheaters(input,records)};
 }
 
 if(require.main===module){

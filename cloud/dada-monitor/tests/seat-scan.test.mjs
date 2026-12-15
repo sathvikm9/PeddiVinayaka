@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{scanSeats:runScan}=require('../seat-scan.cjs');
 const scanSeats=(input,options={})=>runScan(input,{minIntervalMs:0,retryDelayMs:0,...options});
-function inventory(hashes=['v2-a','v2-a']){return {version:1,showDate:'2026-12-23',checkedAt:new Date().toISOString(),coverage:{complete:true,method:'geographic-zip-sweep'},theaters:[{id:'t',shows:hashes.map((h,i)=>({id:String(i),localDateTime:'2026-12-23T17:00:00-06:00',bookingUrl:`https://tickets.fandango.com/mobileexpress/seatselection?tid=t&mid=247784&sdate=2026-12-23T17:00:00&showtimehashcode=${h}`}))}]};}
+function inventory(hashes=['v2-a','v2-a']){return {version:1,showDate:'2026-12-23',checkedAt:new Date().toISOString(),coverage:{complete:true,method:'geographic-zip-sweep'},theaters:[{id:'t',name:'Test theatre',city:'Dallas',state:'TX',shows:hashes.map((h,i)=>({id:String(i),localDateTime:'2026-12-23T17:00:00-06:00',bookingUrl:`https://tickets.fandango.com/mobileexpress/seatselection?tid=t&mid=247784&sdate=2026-12-23T17:00:00&showtimehashcode=${h}`}))}]};}
 const body={tmsId:'T',totalSeatCount:1,totalAvailableSeatCount:0,areas:[{id:'1',ticketInfo:[{desc:'Adult',price:'17.00',admissionsPerTicket:1}]}],seats:[{row:1,column:1,type:'standard',status:'R',areaId:'1'}]};
 test('deduplicates hashes, uses GET preview only and retains each listing identity',async()=>{
   let calls=0;const d=await scanSeats(inventory(),{fetchImpl:async(url,options)=>{calls++;assert.match(url,/^https:\/\/www\.fandango\.com\/napi\/seatMap\//);assert.equal(options.body,undefined);return {ok:true,status:200,json:async()=>body};}});
@@ -42,7 +42,7 @@ test('failed maps get one bounded recheck after every first-pass map, without re
 });
 test('the retry pass includes every failed show across theatres, with no twenty-show cutoff',async()=>{
   const input=inventory(Array.from({length:25},(_,i)=>'v2-'+i));
-  input.theaters.push({id:'other',shows:[{id:'extra',localDateTime:'2026-12-23T17:00:00-06:00',bookingUrl:'https://tickets.fandango.com/mobileexpress/seatselection?tid=other&mid=247784&sdate=2026-12-23T17:00:00&showtimehashcode=v2-extra'}]});
+  input.theaters.push({id:'other',name:'Other theatre',city:'Austin',state:'TX',shows:[{id:'extra',localDateTime:'2026-12-23T17:00:00-06:00',bookingUrl:'https://tickets.fandango.com/mobileexpress/seatselection?tid=other&mid=247784&sdate=2026-12-23T17:00:00&showtimehashcode=v2-extra'}]});
   let calls=0;const d=await scanSeats(input,{pause:async()=>{},fetchImpl:async()=>{calls++;return {ok:false,status:400,json:async()=>[{id:'GeneralAdmissionShowtimeError'}]};}});
   assert.equal(calls,52);assert.equal(d.summary.rechecked,26);assert.equal(d.summary.unavailable,26);
 });

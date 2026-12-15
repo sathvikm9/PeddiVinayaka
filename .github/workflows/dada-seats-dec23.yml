@@ -9,6 +9,10 @@ on:
         description: Update published schedule metadata without fetching any seat maps
         type: boolean
         default: false
+      report_only:
+        description: Generate and email a report from the saved completed snapshot without rechecking seats
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -39,8 +43,12 @@ jobs:
       - name: Test read-only seat parsing and publication
         if: steps.active.outputs.run == 'true'
         run: node --test cloud/dada-monitor/tests/seat-*.test.mjs
-      - name: Read the current complete Dec 23 listings
+      - name: Install report renderer and mail transport
         if: steps.active.outputs.run == 'true' && inputs.schedule_only != true
+        working-directory: cloud/dada-monitor
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Read the current complete Dec 23 listings
+        if: steps.active.outputs.run == 'true' && inputs.schedule_only != true && inputs.report_only != true
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         with:
           script: |
@@ -49,8 +57,19 @@ jobs:
             const fs=require('node:fs');fs.mkdirSync('cloud/dada-monitor/state',{recursive:true});
             fs.writeFileSync('cloud/dada-monitor/state/seat-input-dec23.json',Buffer.from(result.data.content,'base64'));
       - name: Read seat previews without entering checkout
-        if: steps.active.outputs.run == 'true' && inputs.schedule_only != true
+        if: steps.active.outputs.run == 'true' && inputs.schedule_only != true && inputs.report_only != true
         run: node cloud/dada-monitor/seat-scan.cjs cloud/dada-monitor/state/seat-input-dec23.json cloud/dada-monitor/state/dada-seats-dec23.json
+      - name: Restore the exact saved inventory for a report-only run
+        if: steps.active.outputs.run == 'true' && inputs.schedule_only != true && inputs.report_only == true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const result=await github.rest.repos.getContent({...context.repo,path:'dada-seats-2026-12-23.json',ref:'dada-live-data'});
+            const data=JSON.parse(Buffer.from(result.data.content,'base64').toString());
+            await require('./cloud/dada-monitor/seat-inventory.cjs').attachSavedInventory({github,context,data});
+            const fs=require('node:fs');fs.mkdirSync('cloud/dada-monitor/state',{recursive:true});
+            fs.writeFileSync('cloud/dada-monitor/state/dada-seats-dec23.json',JSON.stringify(data));
+            core.info('Recovered the exact completed snapshot; no Fandango requests made.');
       - name: Update schedule metadata without rechecking seats
         if: steps.active.outputs.run == 'true' && inputs.schedule_only == true
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
@@ -63,16 +82,32 @@ jobs:
             const fs=require('node:fs');fs.mkdirSync('cloud/dada-monitor/state',{recursive:true});
             fs.writeFileSync('cloud/dada-monitor/state/dada-seats-dec23.json',JSON.stringify(data));
             core.info('Schedule metadata updated; original seat-check timestamps and records preserved. No Fandango requests made.');
+      - name: Render the completed boxoffice snapshot
+        if: steps.active.outputs.run == 'true' && inputs.schedule_only != true
+        run: node cloud/dada-monitor/boxoffice-report.cjs cloud/dada-monitor/state/dada-seats-dec23.json cloud/dada-monitor/state/dada-boxoffice-latest.png
       - name: Publish only the separate seat feed
         if: steps.active.outputs.run == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         with:
           script: |
-            await require('./cloud/dada-monitor/seat-publish.cjs').publishSeatFeed({github,context,core,filePath:'cloud/dada-monitor/state/dada-seats-dec23.json'});
+            const fs=require('node:fs'),asset='cloud/dada-monitor/state/dada-boxoffice-latest.png';
+            await require('./cloud/dada-monitor/seat-publish.cjs').publishSeatFeed({github,context,core,filePath:'cloud/dada-monitor/state/dada-seats-dec23.json',assetPath:fs.existsSync(asset)?asset:undefined});
       - name: Save the server scan report
         if: steps.active.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: dada-dec23-seat-report
-          path: cloud/dada-monitor/state/dada-seats-dec23.json
+          path: |
+            cloud/dada-monitor/state/dada-seats-dec23.json
+            cloud/dada-monitor/state/dada-boxoffice-latest.png
           retention-days: 7
+      - name: Email the completed image report
+        if: steps.active.outputs.run == 'true' && inputs.schedule_only != true && (github.event_name == 'schedule' || inputs.report_only == true) && github.run_attempt == 1
+        env:
+          DADA_REPORT_SMTP_HOST: ${{ secrets.DADA_REPORT_SMTP_HOST }}
+          DADA_REPORT_SMTP_PORT: ${{ secrets.DADA_REPORT_SMTP_PORT }}
+          DADA_REPORT_SMTP_USER: ${{ secrets.DADA_REPORT_SMTP_USER }}
+          DADA_REPORT_SMTP_PASS: ${{ secrets.DADA_REPORT_SMTP_PASS }}
+          DADA_REPORT_MAIL_FROM: ${{ secrets.DADA_REPORT_MAIL_FROM }}
+          DADA_REPORT_MAIL_TO: ${{ secrets.DADA_REPORT_MAIL_TO }}
+        run: node cloud/dada-monitor/send-boxoffice-report.cjs cloud/dada-monitor/state/dada-seats-dec23.json cloud/dada-monitor/state/dada-boxoffice-latest.png
