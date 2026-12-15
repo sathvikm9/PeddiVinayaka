@@ -7,6 +7,7 @@ const IMAGE='dada-boxoffice-latest.png';
 function snapshot(input){
   if(input?.version!==3||input.movieId!=='247784'||input.showDate!==DATE||JSON.stringify(input.scheduleCst)!==JSON.stringify(SCHEDULE_CST)||!Array.isArray(input.records)||!['startedAt','checkedAt','sourceCheckedAt','nextCheckAt'].every(k=>Number.isFinite(Date.parse(input[k])))||input.scheduleUpdatedAt!==undefined&&!Number.isFinite(Date.parse(input.scheduleUpdatedAt)))throw Error('Invalid seat feed');
   const records=input.records.map(publicRecord),keys=new Set();
+  if(records.length&&records.every(r=>r.status==='unavailable'))throw Error('No readable maps; retaining the last completed published snapshot');
   for(const r of records){const key=`${r.theaterId}:${r.showId}`;if(keys.has(key))throw Error('Duplicate seat result');keys.add(key);}
   const summary={shows:records.length,uniqueMaps:input.summary.uniqueMaps,attempted:input.summary.attempted,rechecked:input.summary.rechecked??0,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:input.summary.accessRestricted===true};
   if(![summary.uniqueMaps,summary.attempted,summary.rechecked].every(n=>Number.isSafeInteger(n)&&n>=0)||summary.attempted>summary.uniqueMaps||summary.uniqueMaps>records.length||summary.rechecked>summary.attempted)throw Error('Invalid attempt summary');

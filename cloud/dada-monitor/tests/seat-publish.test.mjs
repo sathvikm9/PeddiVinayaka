@@ -14,6 +14,11 @@ test('seat publication is separate and scheduled on the server at 11 AM, 4 PM an
   const publisher=readFileSync(new URL('../seat-publish.cjs',import.meta.url),'utf8');assert.match(publisher,/base_tree:base/);assert.match(publisher,/force:false/);
 });
 test('seat feed validation cannot silently accept a different date',()=>{assert.throws(()=>snapshot({version:1,showDate:'2026-12-24'}));});
+test('a failed source sweep cannot overwrite the last completed boxoffice snapshot with unknown totals',()=>{
+  const time='2026-12-15T13:00:00Z';
+  const d={version:3,movieId:'247784',showDate:'2026-12-23',scheduleCst:['11:00','16:00','21:00'],startedAt:time,checkedAt:time,sourceCheckedAt:time,nextCheckAt:'2026-12-15T17:00:00Z',summary:{uniqueMaps:1,attempted:1},records:[{theaterId:'a',showId:'s',localDateTime:'2026-12-23T17:00:00-06:00',hash:'v2-a',checkedAt:time,status:'unavailable',reason:'access-restricted'}]};
+  assert.throws(()=>snapshot(d),/retaining the last completed/);
+});
 test('concurrent showtime updates are preserved when seat publication retries',async()=>{
   const {publishSeatFeed}=require('../seat-publish.cjs'),dir=mkdtempSync(join(tmpdir(),'dada-seat-test-'));
   const filePath=join(dir,'feed.json'),time='2026-12-15T05:00:00Z';
