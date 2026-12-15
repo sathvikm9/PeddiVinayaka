@@ -9,9 +9,19 @@ test('standard, wheelchair and companion places remain separate; repeated labels
 test('mismatched capacity permits availability only, never a computed booked/unavailable total',()=>{
   const r=raw();r.totalSeatCount=4;const d=parseSeatCounts(r,'aacbt');assert.equal(d.status,'inconsistent');assert.equal(d.total,null);assert.equal(d.unavailable,null);assert.equal(d.available,2);
 });
-test('identity, geometry, unknown statuses and inconsistent availability fail closed',()=>{
+test('identity, geometry and unknown statuses fail closed; source inconsistencies remain explicit',()=>{
   assert.throws(()=>parseSeatCounts(raw(),'other'));
-  for(const change of [r=>r.seats[0].status='X',r=>r.totalAvailableSeatCount=0,r=>r.seats.push({...r.seats[0]})]){const r=raw();change(r);assert.throws(()=>parseSeatCounts(r,'aacbt'));}
+  for(const change of [r=>r.seats[0].status='Z',r=>r.seats.push({...r.seats[0]})]){const r=raw();change(r);assert.throws(()=>parseSeatCounts(r,'aacbt'));}
+  const r=raw();r.totalAvailableSeatCount=0;assert.equal(parseSeatCounts(r,'aacbt').status,'inconsistent');
+});
+test('Fandango A/H are available, R reserved, and O/X are not counted as booked or revenue',()=>{
+  const r={tmsId:'T',totalSeatCount:5,totalAvailableSeatCount:2,areas:[{id:'1',code:'reserved1',ticketInfo:[{desc:'Adult',price:'17.00',admissionsPerTicket:1},{desc:'Child',price:'12.00',admissionsPerTicket:1}]}],seats:['A','H','R','O','X'].map((status,i)=>({row:1,column:i,type:'standard',status,areaId:'1',areaCode:'reserved1'}))};
+  const d=parseSeatCounts(r,'t');assert.equal(d.groups.standard.reserved,1);assert.equal(d.groups.standard.blocked,2);assert.equal(d.groups.standard.available,2);assert.equal(d.pricing.estimatedGrossCents,1700);assert.equal(d.pricing.unitPriceCents,1700);
+});
+test('gross is area-priced in integer cents; missing or ambiguous adult prices stay unknown',()=>{
+  const r={tmsId:'T',totalSeatCount:2,totalAvailableSeatCount:0,areas:[{id:'1',ticketInfo:[{desc:'Adult',price:'17.05',admissionsPerTicket:1}]},{id:'2',ticketInfo:[{desc:'Adult',price:'19.10',admissionsPerTicket:1}]}],seats:[1,2].map((areaId,i)=>({row:1,column:i,type:'standard',status:'R',areaId:String(areaId)}))};
+  let d=parseSeatCounts(r,'t');assert.equal(d.pricing.estimatedGrossCents,3615);assert.equal(d.pricing.unitPriceCents,null);
+  r.areas.pop();d=parseSeatCounts(r,'t');assert.equal(d.pricing.estimatedGrossCents,null);assert.equal(d.pricing.pricedReservedSeats,1);
 });
 test('public seat records omit private or raw source fields',()=>{
   const d={theaterId:'aacbt',showId:'1',localDateTime:'2026-12-23T16:00:00-06:00',hash:'v2-abc',checkedAt:new Date().toISOString(),...parseSeatCounts(raw(),'aacbt'),cookie:'private',backgroundSvg:'unsafe'};

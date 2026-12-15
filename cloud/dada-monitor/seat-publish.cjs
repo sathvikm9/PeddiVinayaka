@@ -2,12 +2,12 @@ const {DATE,publicRecord}=require('./seat-counts.cjs');
 const FILE='dada-seats-2026-12-23.json';
 
 function snapshot(input){
-  if(input?.version!==2||input.movieId!=='247784'||input.showDate!==DATE||JSON.stringify(input.scheduleCst)!=='["15:00","21:00"]'||!Array.isArray(input.records)||!['startedAt','checkedAt','sourceCheckedAt','nextCheckAt'].every(k=>Number.isFinite(Date.parse(input[k]))))throw Error('Invalid seat feed');
+  if(input?.version!==3||input.movieId!=='247784'||input.showDate!==DATE||JSON.stringify(input.scheduleCst)!=='["15:00","21:00"]'||!Array.isArray(input.records)||!['startedAt','checkedAt','sourceCheckedAt','nextCheckAt'].every(k=>Number.isFinite(Date.parse(input[k]))))throw Error('Invalid seat feed');
   const records=input.records.map(publicRecord),keys=new Set();
   for(const r of records){const key=`${r.theaterId}:${r.showId}`;if(keys.has(key))throw Error('Duplicate seat result');keys.add(key);}
   const summary={shows:records.length,uniqueMaps:input.summary.uniqueMaps,attempted:input.summary.attempted,verified:records.filter(r=>r.status==='ok').length,availabilityOnly:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:input.summary.accessRestricted===true};
   if(![summary.uniqueMaps,summary.attempted].every(n=>Number.isSafeInteger(n)&&n>=0)||summary.attempted>summary.uniqueMaps||summary.uniqueMaps>records.length)throw Error('Invalid attempt summary');
-  return {version:2,movieId:'247784',showDate:DATE,scheduleCst:['15:00','21:00'],startedAt:input.startedAt,checkedAt:input.checkedAt,sourceCheckedAt:input.sourceCheckedAt,nextCheckAt:input.nextCheckAt,summary,records};
+  return {version:3,movieId:'247784',showDate:DATE,scheduleCst:['15:00','21:00'],startedAt:input.startedAt,checkedAt:input.checkedAt,sourceCheckedAt:input.sourceCheckedAt,nextCheckAt:input.nextCheckAt,summary,records};
 }
 
 async function publishSeatFeed({github,context,core,filePath}){

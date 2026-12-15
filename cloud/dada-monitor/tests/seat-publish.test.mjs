@@ -16,7 +16,7 @@ test('seat feed validation cannot silently accept a different date',()=>{assert.
 test('concurrent showtime updates are preserved when seat publication retries',async()=>{
   const {publishSeatFeed}=require('../seat-publish.cjs'),dir=mkdtempSync(join(tmpdir(),'dada-seat-test-'));
   const filePath=join(dir,'feed.json'),time='2026-12-15T05:00:00Z';
-  writeFileSync(filePath,JSON.stringify({version:2,movieId:'247784',showDate:'2026-12-23',scheduleCst:['15:00','21:00'],startedAt:time,checkedAt:time,sourceCheckedAt:time,nextCheckAt:'2026-12-15T21:00:00Z',summary:{uniqueMaps:0,attempted:0},records:[]}));
+  writeFileSync(filePath,JSON.stringify({version:3,movieId:'247784',showDate:'2026-12-23',scheduleCst:['15:00','21:00'],startedAt:time,checkedAt:time,sourceCheckedAt:time,nextCheckAt:'2026-12-15T21:00:00Z',summary:{uniqueMaps:0,attempted:0},records:[]}));
   let gets=0,updates=0;const trees=[];
   const github={rest:{git:{
     getRef:async()=>({data:{object:{sha:'parent'+(++gets)}}}),
