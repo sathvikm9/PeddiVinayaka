@@ -49,9 +49,10 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
   }
   await Promise.all([worker(),worker()]);
   const records=jobs.map(job=>publicRecord({...job,...(job.hash?results.get(`${job.theaterId}:${job.hash}`):{status:'unavailable',reason:'not-checked',checkedAt:new Date(now()).toISOString()})}));
-  const checkedAt=new Date(now()).toISOString(),hour=6*3600000;
-  const nextCheckAt=new Date(Math.floor((now()-20*60000)/hour)*hour+hour+20*60000).toISOString();
-  return {version:1,movieId:'247784',showDate:DATE,startedAt,checkedAt,sourceCheckedAt:input.checkedAt,nextCheckAt,intervalHours:6,
+  const checkedAt=new Date(now()).toISOString();
+  const next=new Date(now());next.setUTCHours(3,0,0,0);if(next.getTime()<=now())next.setUTCHours(21);if(next.getTime()<=now()){next.setUTCDate(next.getUTCDate()+1);next.setUTCHours(3);}
+  const nextCheckAt=next.toISOString();
+  return {version:2,movieId:'247784',showDate:DATE,startedAt,checkedAt,sourceCheckedAt:input.checkedAt,nextCheckAt,scheduleCst:['15:00','21:00'],
     summary:{shows:records.length,uniqueMaps:unique.size,attempted,verified:records.filter(r=>r.status==='ok').length,availabilityOnly:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:restricted},records};
 }
 

@@ -6,7 +6,7 @@ showtime discovery. It reads the current complete `dada.json` inventory from
 It does not enter checkout, select seats, make holds, send email, or purchase.
 No source cookies, credentials or SVGs are published.
 
-Schedule: 00:20, 06:20, 12:20 and 18:20 UTC (18:20, 00:20, 06:20 and 12:20 CST).
+Schedule: daily at 3 PM and 9 PM CST (21:00 and 03:00 UTC in December).
 GitHub may delay scheduled jobs. The workflow disables itself after the Dec 23
 late-night window on December 24 at 14:00 UTC. It needs no running laptop.
 
@@ -30,6 +30,8 @@ The first cloud test on December 15 at 05:35 UTC attempted all 290 listed
 shows: 216 consistent, 18 capacity discrepancies and 56 unknown. Diagnostic
 logs contain validation categories and aggregate seat types/statuses only.
 The separate feed and seven-day workflow artifact make each batch auditable.
+The second server scan took 21.76 seconds for all 290 maps; workflow setup and
+publication add overhead. A ten-minute network budget bounds slow batches.
 
 A second cloud run reproduced those totals. Of the 56 unknown maps, 51
 included an undocumented `O` status, one disagreed with its available count,

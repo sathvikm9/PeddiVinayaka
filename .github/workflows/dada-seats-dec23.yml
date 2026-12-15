@@ -1,8 +1,8 @@
-name: Dada Dec 23 six-hour seat snapshots
+name: Dada Dec 23 seat snapshots at 3 PM and 9 PM CST
 
 on:
   schedule:
-    - cron: '20 0,6,12,18 * * *'
+    - cron: '0 3,21 * * *'
   workflow_dispatch:
 
 permissions:
