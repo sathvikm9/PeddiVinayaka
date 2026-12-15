@@ -18,14 +18,16 @@ function jobsFrom(input){
   return jobs;
 }
 
-async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promise(r=>setTimeout(r,ms)),budgetMs=10*60000,onInvalidMap=()=>{}}={}){
+async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promise(r=>setTimeout(r,ms)),budgetMs=12*60000,onInvalidMap=()=>{},minIntervalMs=1000,retryDelayMs=30000}={}){
   const jobs=jobsFrom(input),startedAt=new Date(now()).toISOString(),deadline=now()+budgetMs;
   if(now()-Date.parse(input.checkedAt)>3*3600000||Date.parse(input.checkedAt)>now()+5*60000)throw Error('Showtime inventory is stale or future-dated');
   const unique=new Map();for(const job of jobs){if(!job.hash)continue;const key=`${job.theaterId}:${job.hash}`;if(!unique.has(key))unique.set(key,job);}
-  const queue=[...unique],results=new Map();let cursor=0,restricted=false,attempted=0;
+  const queue=[...unique],results=new Map();let cursor=0,restricted=false,attempted=0,rechecked=0,nextRequestAt=now();
+  async function pace(){const slot=Math.max(now(),nextRequestAt);nextRequestAt=slot+minIntervalMs;if(slot>now())await pause(slot-now());}
   async function read(job){
     for(let attempt=0;attempt<2;attempt++){
       if(restricted)return {status:'unavailable',reason:'access-restricted'};
+      await pace();if(restricted)return {status:'unavailable',reason:'access-restricted'};
       const timeout=Math.min(20000,deadline-now());if(timeout<=0)return {status:'unavailable',reason:'not-checked'};
       try{
         const url=`https://www.fandango.com/napi/seatMap/${encodeURIComponent(job.hash)}`;
@@ -53,12 +55,21 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
     }
   }
   await Promise.all([worker(),worker()]);
+  const failed=queue.filter(([key])=>{const r=results.get(key);return r?.status==='unavailable'||r?.pricing?.estimatedGrossCents===null;});
+  if(failed.length&&!restricted&&deadline-now()>retryDelayMs+20000){
+    await pause(retryDelayMs);
+    for(const [key,job] of failed){
+      if(restricted||now()>=deadline)break;
+      rechecked++;const previous=results.get(key),retry=await read(job);
+      if(previous.status==='unavailable'||retry.status!=='unavailable')results.set(key,{...retry,checkedAt:new Date(now()).toISOString()});
+    }
+  }
   const records=jobs.map(job=>publicRecord({...job,...(job.hash?results.get(`${job.theaterId}:${job.hash}`):{status:'unavailable',reason:'not-checked',checkedAt:new Date(now()).toISOString()})}));
   const checkedAt=new Date(now()).toISOString();
   const next=new Date(now());next.setUTCHours(3,0,0,0);if(next.getTime()<=now())next.setUTCHours(21);if(next.getTime()<=now()){next.setUTCDate(next.getUTCDate()+1);next.setUTCHours(3);}
   const nextCheckAt=next.toISOString();
   return {version:3,movieId:'247784',showDate:DATE,startedAt,checkedAt,sourceCheckedAt:input.checkedAt,nextCheckAt,scheduleCst:['15:00','21:00'],
-    summary:{shows:records.length,uniqueMaps:unique.size,attempted,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:restricted},records};
+    summary:{shows:records.length,uniqueMaps:unique.size,attempted,rechecked,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:restricted},records};
 }
 
 if(require.main===module){
