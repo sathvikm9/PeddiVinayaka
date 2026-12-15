@@ -5,7 +5,7 @@ function snapshot(input){
   if(input?.version!==3||input.movieId!=='247784'||input.showDate!==DATE||JSON.stringify(input.scheduleCst)!=='["15:00","21:00"]'||!Array.isArray(input.records)||!['startedAt','checkedAt','sourceCheckedAt','nextCheckAt'].every(k=>Number.isFinite(Date.parse(input[k]))))throw Error('Invalid seat feed');
   const records=input.records.map(publicRecord),keys=new Set();
   for(const r of records){const key=`${r.theaterId}:${r.showId}`;if(keys.has(key))throw Error('Duplicate seat result');keys.add(key);}
-  const summary={shows:records.length,uniqueMaps:input.summary.uniqueMaps,attempted:input.summary.attempted,verified:records.filter(r=>r.status==='ok').length,availabilityOnly:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:input.summary.accessRestricted===true};
+  const summary={shows:records.length,uniqueMaps:input.summary.uniqueMaps,attempted:input.summary.attempted,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:input.summary.accessRestricted===true};
   if(![summary.uniqueMaps,summary.attempted].every(n=>Number.isSafeInteger(n)&&n>=0)||summary.attempted>summary.uniqueMaps||summary.uniqueMaps>records.length)throw Error('Invalid attempt summary');
   return {version:3,movieId:'247784',showDate:DATE,scheduleCst:['15:00','21:00'],startedAt:input.startedAt,checkedAt:input.checkedAt,sourceCheckedAt:input.sourceCheckedAt,nextCheckAt:input.nextCheckAt,summary,records};
 }
@@ -22,7 +22,7 @@ async function publishSeatFeed({github,context,core,filePath}){
     catch(error){if(![409,422].includes(error.status)||attempt===4)throw error;}
   }
   core.info(`Seat-only feed published: ${JSON.stringify(data.summary)}`);
-  if(data.summary.unavailable||data.summary.availabilityOnly)core.warning('Some seat maps have unavailable or inconsistent totals; the website must not treat these as exact booked counts.');
+  if(data.summary.unavailable||data.summary.mapDerived)core.warning('Some seat maps have unavailable or inconsistent totals; the website must not treat these as exact booked counts.');
   await core.summary.addHeading('Dada Dec 23 seat scan').addRaw(`Checked: ${data.checkedAt}\n\n${JSON.stringify(data.summary)}\n\nSeat scan duration: ${((Date.parse(data.checkedAt)-Date.parse(data.startedAt))/1000).toFixed(1)} seconds\n\nScheduled daily at 3 PM and 9 PM CST. Next slot: ${data.nextCheckAt}\n\nNo emails, holds, ticket selection or purchases.`,true).write();
 }
 module.exports={FILE,snapshot,publishSeatFeed};

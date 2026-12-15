@@ -25,3 +25,8 @@ test('next scan follows 3 PM and 9 PM CST, including overnight and exact-slot bo
     const input=inventory([]);input.checkedAt=time;const d=await scanSeats(input,{now:()=>Date.parse(time)});assert.equal(d.nextCheckAt,next);assert.deepEqual(d.scheduleCst,['15:00','21:00']);
   }
 });
+test('general admission and missing geometry retain explicit source explanations, never zero counts',async()=>{
+  for(const [id,reason] of [['GeneralAdmissionShowtimeError','general-admission'],['GeometryNotFound','missing-geometry']]){
+    const d=await scanSeats(inventory(['v2-a']),{fetchImpl:async()=>({ok:false,status:400,json:async()=>[{id}]})});assert.equal(d.records[0].reason,reason);assert.equal(d.records[0].total,undefined);
+  }
+});

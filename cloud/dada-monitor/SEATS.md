@@ -50,3 +50,13 @@ A second cloud run reproduced those totals. Of the 56 unknown maps, 51
 included an undocumented `O` status, one disagreed with its available count,
 and four returned source errors. Unknown statuses are intentionally not
 interpreted as available or sold without verified semantics.
+
+Subsequent investigation verified the status constants in Fandango's own
+public renderer and added the documented categories above. The expanded
+293-show batch yielded 219 matching aggregates and 70 map-derived results.
+The four remaining maps are source-declared unsupported: three general-
+admission shows (AMC CLASSIC Pensacola 18, AMC South Barrington 24 and Galaxy
+Monroe) and missing auditorium geometry at Regal Augusta Exchange. These
+retain explicit reasons, never fabricated seat counts. Base fares named
+General Admission or General (VIP Seats) are recognized alongside Adult,
+without using discounted Child/Senior prices as the adult estimate.

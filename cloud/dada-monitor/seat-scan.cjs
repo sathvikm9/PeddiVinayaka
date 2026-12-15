@@ -31,7 +31,12 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
         const url=`https://www.fandango.com/napi/seatMap/${encodeURIComponent(job.hash)}`;
         const response=await fetchImpl(url,{headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest',Referer:'https://www.fandango.com/dada-2026-247784/movie-overview'},signal:AbortSignal.timeout(timeout)});
         if([403,429].includes(response.status)){restricted=true;return {status:'unavailable',reason:'access-restricted'};}
-        if(!response.ok){if(attempt===0&&[408,500,502,503,504].includes(response.status)&&!restricted){await pause(1000);continue;}onInvalidMap({theaterId:job.theaterId,validation:`HTTP ${response.status}`});return {status:'unavailable',reason:'source-error'};}
+        if(!response.ok){
+          if(attempt===0&&[408,500,502,503,504].includes(response.status)&&!restricted){await pause(1000);continue;}
+          let reason='source-error';
+          try{const errors=await response.json();if(Array.isArray(errors)){if(errors.some(e=>e.id==='GeneralAdmissionShowtimeError'))reason='general-admission';else if(errors.some(e=>e.id==='GeometryNotFound'))reason='missing-geometry';}}catch{}
+          onInvalidMap({theaterId:job.theaterId,validation:`HTTP ${response.status}`,reason});return {status:'unavailable',reason};
+        }
         let body;try{body=await response.json();}catch{return {status:'unavailable',reason:'invalid-map'};}
         try{return parseSeatCounts(body,job.theaterId);}catch(error){
           const counter=key=>Array.isArray(body?.seats)?body.seats.reduce((out,s)=>{const value=String(s?.[key]).slice(0,40);out[value]=(out[value]||0)+1;return out;},{}):{};
@@ -53,7 +58,7 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
   const next=new Date(now());next.setUTCHours(3,0,0,0);if(next.getTime()<=now())next.setUTCHours(21);if(next.getTime()<=now()){next.setUTCDate(next.getUTCDate()+1);next.setUTCHours(3);}
   const nextCheckAt=next.toISOString();
   return {version:3,movieId:'247784',showDate:DATE,startedAt,checkedAt,sourceCheckedAt:input.checkedAt,nextCheckAt,scheduleCst:['15:00','21:00'],
-    summary:{shows:records.length,uniqueMaps:unique.size,attempted,verified:records.filter(r=>r.status==='ok').length,availabilityOnly:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:restricted},records};
+    summary:{shows:records.length,uniqueMaps:unique.size,attempted,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:restricted},records};
 }
 
 if(require.main===module){

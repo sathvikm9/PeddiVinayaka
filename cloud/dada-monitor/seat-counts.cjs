@@ -9,7 +9,7 @@ function priceCents(value){
 }
 function areaPrice(area){
   const tickets=(Array.isArray(area?.ticketInfo)?area.ticketInfo:[]).filter(t=>t?.admissionsPerTicket===1&&t.isFanSeat!==true&&priceCents(t.price)!==null);
-  const adult=tickets.filter(t=>/\badult\b/i.test(t.desc||''));
+  const adult=tickets.filter(t=>/\b(adult|general(?: admission)?|admit one|regular)\b/i.test(t.desc||''));
   const prices=new Set((adult.length?adult:tickets).map(t=>priceCents(t.price)));
   return prices.size===1?[...prices][0]:null;
 }
@@ -53,7 +53,7 @@ function parseSeatCounts(raw,theaterId){
 function publicRecord(input){
   if(!input||typeof input.theaterId!=='string'||typeof input.showId!=='string'||(!/^v2-[a-zA-Z0-9_-]+$/.test(input.hash)&&!(input.hash===null&&input.status==='unavailable'))||!Number.isFinite(Date.parse(input.checkedAt))||typeof input.localDateTime!=='string')throw Error('Invalid seat record');
   const base={theaterId:input.theaterId,showId:input.showId,localDateTime:input.localDateTime,hash:input.hash,checkedAt:input.checkedAt,status:input.status};
-  if(input.status==='unavailable')return {...base,reason:['access-restricted','source-error','invalid-map','not-checked'].includes(input.reason)?input.reason:'source-error'};
+  if(input.status==='unavailable')return {...base,reason:['access-restricted','source-error','invalid-map','not-checked','general-admission','missing-geometry'].includes(input.reason)?input.reason:'source-error'};
   if(!['ok','inconsistent'].includes(input.status)||!integer(input.available)||!integer(input.mappedTotal)||!input.mappedTotal||!integer(input.reportedTotal)||!input.reportedTotal||!integer(input.reportedAvailable)||input.reportedAvailable>input.reportedTotal)throw Error('Invalid seat summary');
   const groups={};
   for(const key of CATEGORIES){const g=input.groups?.[key];if(!g||![g.total,g.available,g.unavailable,g.reserved,g.blocked].every(integer)||g.total!==g.available+g.unavailable||g.unavailable!==g.reserved+g.blocked)throw Error('Invalid seat category');groups[key]={total:g.total,available:g.available,unavailable:g.unavailable,reserved:g.reserved,blocked:g.blocked};}

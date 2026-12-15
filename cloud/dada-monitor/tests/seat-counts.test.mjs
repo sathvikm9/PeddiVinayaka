@@ -6,7 +6,7 @@ const raw=()=>({tmsId:'AACBT',totalSeatCount:3,totalAvailableSeatCount:2,seats:[
 test('standard, wheelchair and companion places remain separate; repeated labels are not physical duplicates',()=>{
   const d=parseSeatCounts(raw(),'aacbt');assert.equal(d.total,3);assert.equal(d.groups.standard.available,0);assert.equal(d.groups.wheelchair.available,1);assert.equal(d.groups.companion.available,1);assert.equal(d.unavailable,1);
 });
-test('mismatched capacity permits availability only, never a computed booked/unavailable total',()=>{
+test('mismatched aggregates retain map-derived categories without inventing a reconciled provider total',()=>{
   const r=raw();r.totalSeatCount=4;const d=parseSeatCounts(r,'aacbt');assert.equal(d.status,'inconsistent');assert.equal(d.total,null);assert.equal(d.unavailable,null);assert.equal(d.available,2);
 });
 test('identity, geometry and unknown statuses fail closed; source inconsistencies remain explicit',()=>{
@@ -22,6 +22,11 @@ test('gross is area-priced in integer cents; missing or ambiguous adult prices s
   const r={tmsId:'T',totalSeatCount:2,totalAvailableSeatCount:0,areas:[{id:'1',ticketInfo:[{desc:'Adult',price:'17.05',admissionsPerTicket:1}]},{id:'2',ticketInfo:[{desc:'Adult',price:'19.10',admissionsPerTicket:1}]}],seats:[1,2].map((areaId,i)=>({row:1,column:i,type:'standard',status:'R',areaId:String(areaId)}))};
   let d=parseSeatCounts(r,'t');assert.equal(d.pricing.estimatedGrossCents,3615);assert.equal(d.pricing.unitPriceCents,null);
   r.areas.pop();d=parseSeatCounts(r,'t');assert.equal(d.pricing.estimatedGrossCents,null);assert.equal(d.pricing.pricedReservedSeats,1);
+});
+test('General Admission and General VIP are base fares, not senior or child discounts',()=>{
+  const {areaPrice}=require('../seat-counts.cjs');
+  assert.equal(areaPrice({ticketInfo:[{desc:'General Admission',price:'13.38',admissionsPerTicket:1},{desc:'Senior',price:'9.63',admissionsPerTicket:1}]}),1338);
+  assert.equal(areaPrice({ticketInfo:[{desc:'General (VIP Seats)',price:'20.25',admissionsPerTicket:1},{desc:'Child (VIP Seats)',price:'17.25',admissionsPerTicket:1}]}),2025);
 });
 test('public seat records omit private or raw source fields',()=>{
   const d={theaterId:'aacbt',showId:'1',localDateTime:'2026-12-23T16:00:00-06:00',hash:'v2-abc',checkedAt:new Date().toISOString(),...parseSeatCounts(raw(),'aacbt'),cookie:'private',backgroundSvg:'unsafe'};
