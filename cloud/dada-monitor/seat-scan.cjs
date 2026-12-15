@@ -1,5 +1,6 @@
 const {DATE,parseSeatCounts,publicRecord}=require('./seat-counts.cjs');
 const fs=require('node:fs');
+const {SCHEDULE_CST,nextSeatCheck}=require('./seat-schedule.cjs');
 
 function jobsFrom(input){
   if(input?.version!==1||input.showDate!==DATE||!Array.isArray(input.theaters)||!Number.isFinite(Date.parse(input.checkedAt))||input.coverage?.complete!==true||input.coverage?.method!=='geographic-zip-sweep')throw Error('Complete current Dec 23 inventory required');
@@ -66,9 +67,8 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
   }
   const records=jobs.map(job=>publicRecord({...job,...(job.hash?results.get(`${job.theaterId}:${job.hash}`):{status:'unavailable',reason:'not-checked',checkedAt:new Date(now()).toISOString()})}));
   const checkedAt=new Date(now()).toISOString();
-  const next=new Date(now());next.setUTCHours(3,0,0,0);if(next.getTime()<=now())next.setUTCHours(21);if(next.getTime()<=now()){next.setUTCDate(next.getUTCDate()+1);next.setUTCHours(3);}
-  const nextCheckAt=next.toISOString();
-  return {version:3,movieId:'247784',showDate:DATE,startedAt,checkedAt,sourceCheckedAt:input.checkedAt,nextCheckAt,scheduleCst:['15:00','21:00'],
+  const nextCheckAt=nextSeatCheck(now());
+  return {version:3,movieId:'247784',showDate:DATE,startedAt,checkedAt,sourceCheckedAt:input.checkedAt,nextCheckAt,scheduleCst:SCHEDULE_CST,
     summary:{shows:records.length,uniqueMaps:unique.size,attempted,rechecked,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:restricted},records};
 }
 

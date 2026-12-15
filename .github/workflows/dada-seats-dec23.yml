@@ -1,9 +1,14 @@
-name: Dada Dec 23 seat snapshots at 3 PM and 9 PM CST
+name: Dada Dec 23 seat snapshots at 11 AM, 4 PM and 9 PM CST
 
 on:
   schedule:
-    - cron: '0 3,21 * * *'
+    - cron: '0 3,17,22 * * *'
   workflow_dispatch:
+    inputs:
+      schedule_only:
+        description: Update published schedule metadata without fetching any seat maps
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -35,7 +40,7 @@ jobs:
         if: steps.active.outputs.run == 'true'
         run: node --test cloud/dada-monitor/tests/seat-*.test.mjs
       - name: Read the current complete Dec 23 listings
-        if: steps.active.outputs.run == 'true'
+        if: steps.active.outputs.run == 'true' && inputs.schedule_only != true
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         with:
           script: |
@@ -44,8 +49,20 @@ jobs:
             const fs=require('node:fs');fs.mkdirSync('cloud/dada-monitor/state',{recursive:true});
             fs.writeFileSync('cloud/dada-monitor/state/seat-input-dec23.json',Buffer.from(result.data.content,'base64'));
       - name: Read seat previews without entering checkout
-        if: steps.active.outputs.run == 'true'
+        if: steps.active.outputs.run == 'true' && inputs.schedule_only != true
         run: node cloud/dada-monitor/seat-scan.cjs cloud/dada-monitor/state/seat-input-dec23.json cloud/dada-monitor/state/dada-seats-dec23.json
+      - name: Update schedule metadata without rechecking seats
+        if: steps.active.outputs.run == 'true' && inputs.schedule_only == true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const result=await github.rest.repos.getContent({...context.repo,path:'dada-seats-2026-12-23.json',ref:'dada-live-data'});
+            const data=JSON.parse(Buffer.from(result.data.content,'base64').toString());
+            const {SCHEDULE_CST,nextSeatCheck}=require('./cloud/dada-monitor/seat-schedule.cjs');
+            data.scheduleCst=SCHEDULE_CST;data.nextCheckAt=nextSeatCheck();data.scheduleUpdatedAt=new Date().toISOString();
+            const fs=require('node:fs');fs.mkdirSync('cloud/dada-monitor/state',{recursive:true});
+            fs.writeFileSync('cloud/dada-monitor/state/dada-seats-dec23.json',JSON.stringify(data));
+            core.info('Schedule metadata updated; original seat-check timestamps and records preserved. No Fandango requests made.');
       - name: Publish only the separate seat feed
         if: steps.active.outputs.run == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3

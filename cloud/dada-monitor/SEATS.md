@@ -6,7 +6,7 @@ showtime discovery. It reads the current complete `dada.json` inventory from
 It does not enter checkout, select seats, make holds, send email, or purchase.
 No source cookies, credentials or SVGs are published.
 
-Schedule: daily at 3 PM and 9 PM CST (21:00 and 03:00 UTC in December).
+Schedule: daily at 11 AM, 4 PM and 9 PM CST (17:00, 22:00 and 03:00 UTC in December).
 GitHub may delay scheduled jobs. The workflow disables itself after the Dec 23
 late-night window on December 24 at 14:00 UTC. It needs no running laptop.
 

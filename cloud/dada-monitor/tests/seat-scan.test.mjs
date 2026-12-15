@@ -21,9 +21,9 @@ test('a missing booking hash does not prevent checking other shows',async()=>{
   const input=inventory(['v2-a','v2-b']);delete input.theaters[0].shows[0].bookingUrl;
   const d=await scanSeats(input,{fetchImpl:async()=>({ok:true,status:200,json:async()=>body})});assert.equal(d.summary.verified,1);assert.equal(d.summary.unavailable,1);assert.equal(d.records[0].hash,null);
 });
-test('next scan follows 3 PM and 9 PM CST, including overnight and exact-slot boundaries',async()=>{
-  for(const [time,next] of [['2026-12-15T02:59:00Z','2026-12-15T03:00:00.000Z'],['2026-12-15T03:00:00Z','2026-12-15T21:00:00.000Z'],['2026-12-15T21:00:00Z','2026-12-16T03:00:00.000Z']]){
-    const input=inventory([]);input.checkedAt=time;const d=await scanSeats(input,{now:()=>Date.parse(time)});assert.equal(d.nextCheckAt,next);assert.deepEqual(d.scheduleCst,['15:00','21:00']);
+test('next scan follows 11 AM, 4 PM and 9 PM CST, including overnight and exact-slot boundaries',async()=>{
+  for(const [time,next] of [['2026-12-15T02:59:00Z','2026-12-15T03:00:00.000Z'],['2026-12-15T03:00:00Z','2026-12-15T17:00:00.000Z'],['2026-12-15T17:00:00Z','2026-12-15T22:00:00.000Z'],['2026-12-15T22:00:00Z','2026-12-16T03:00:00.000Z']]){
+    const input=inventory([]);input.checkedAt=time;const d=await scanSeats(input,{now:()=>Date.parse(time)});assert.equal(d.nextCheckAt,next);assert.deepEqual(d.scheduleCst,['11:00','16:00','21:00']);
   }
 });
 test('general admission and missing geometry retain explicit source explanations, never zero counts',async()=>{
