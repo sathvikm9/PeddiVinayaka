@@ -32,3 +32,8 @@ test('public seat records omit private or raw source fields',()=>{
   const d={theaterId:'aacbt',showId:'1',localDateTime:'2026-12-23T16:00:00-06:00',hash:'v2-abc',checkedAt:new Date().toISOString(),...parseSeatCounts(raw(),'aacbt'),cookie:'private',backgroundSvg:'unsafe'};
   const clean=publicRecord(d);assert.equal(clean.cookie,undefined);assert.equal(clean.backgroundSvg,undefined);
 });
+test('all-seat pricing includes reserved wheelchair and companion places, not non-sale positions',()=>{
+  const r={tmsId:'T',totalSeatCount:5,totalAvailableSeatCount:1,areas:[{id:'1',ticketInfo:[{desc:'Adult',price:'17.00',admissionsPerTicket:1}]}],seats:[['standard','R'],['standard','A'],['wheelchair','R'],['companion','R'],['wheelchair','O']].map(([type,status],i)=>({row:1,column:i,type,status,areaId:'1'}))};
+  const d=parseSeatCounts(r,'t');assert.equal(d.pricing.estimatedGrossCents,1700);assert.equal(d.allSeatPricing.reservedSeats,3);assert.equal(d.allSeatPricing.estimatedGrossCents,5100);
+  const published=publicRecord({...d,theaterId:'t',showId:'s',hash:'v2-test',localDateTime:'2026-12-23T17:00:00',checkedAt:new Date().toISOString()});assert.equal(published.allSeatPricing.estimatedGrossCents,5100);
+});

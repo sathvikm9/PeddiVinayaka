@@ -55,7 +55,7 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
     }
   }
   await Promise.all([worker(),worker()]);
-  const failed=queue.filter(([key])=>{const r=results.get(key);return r?.status==='unavailable'||r?.pricing?.estimatedGrossCents===null;});
+  const failed=queue.filter(([key])=>{const r=results.get(key);return r?.status==='unavailable'||r?.allSeatPricing?.estimatedGrossCents===null;});
   if(failed.length&&!restricted&&deadline-now()>retryDelayMs+20000){
     await pause(retryDelayMs);
     for(const [key,job] of failed){

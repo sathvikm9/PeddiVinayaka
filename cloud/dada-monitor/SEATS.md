@@ -28,19 +28,27 @@ Counts distinguish standard, wheelchair, companion and unknown seat types.
 Fandango's public `shared/seatMap/constants` module (December 15 version
 `chunk-CF4ZFS4S.js`) classifies A/H as available and O/R/X as unavailable.
 The parser keeps R as a reserved/held proxy and O/X separately, never treating
-the latter as booked or including them in estimated gross. Standard occupancy
-uses R / (A + H + R), excluding wheelchair, companion and O/X positions.
+the latter as booked or including them in estimated gross. Dashboard occupancy
+now uses R / (A + H + R) across standard, wheelchair, companion and other
+seat categories. The all-seat numerator and denominator use the same scope.
 This is not confirmed ticket sales. Capacity or availability mismatches keep
 map-derived category counts with explicit discrepancies; these are not
 silently reconciled to the provider's aggregate totals.
 
 Prices come from `areas[].ticketInfo`: a unique adult base price is preferred,
 otherwise a uniform single-admission base price may be used. Reserved
-standard positions are priced by their own area in integer cents. Missing
+positions across all seat types are priced by their own area in integer cents. Missing
 or ambiguous prices remain unknown. Estimates exclude service fees, taxes,
 surcharges, discounts, refunds and ticket-category mix. No price assumption
 is required from the user. The frontend's concise "booked" label is explained
 as a reserved-seat proxy, never a verified sales ledger.
+
+`allSeatPricing` is the all-seat estimate. The old standard-only `pricing`
+field remains for compatibility with older clients, but the dashboard uses
+the inclusive field. A legacy record without that field must not claim a
+complete all-seat gross when reserved non-standard places are present.
+Regal Mall of Georgia is a regression case: 106 reserved / 271 sellable
+places = 39.1%, rather than 106 / 261 standard seats = 40.6%.
 Per-show failure timestamps are attempt times, not evidence of successful
 retrieval. The website labels unknown counts and delayed snapshots.
 

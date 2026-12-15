@@ -13,10 +13,10 @@ function areaPrice(area){
   const prices=new Set((adult.length?adult:tickets).map(t=>priceCents(t.price)));
   return prices.size===1?[...prices][0]:null;
 }
-function seatPricing(raw){
+function seatPricing(raw,includeAll=false){
   const areas=Array.isArray(raw.areas)?raw.areas:[],rates=new Set();let reserved=0,priced=0,gross=0,missingRate=false;
   for(const seat of raw.seats){
-    if(category(seat.type)!=='standard'||BLOCKED.includes(seat.status))continue;
+    if(!includeAll&&category(seat.type)!=='standard'||BLOCKED.includes(seat.status))continue;
     const matches=areas.filter(a=>seat.areaId&&String(a.id)===String(seat.areaId)||seat.areaCode&&a.code===seat.areaCode);
     const prices=new Set(matches.map(areaPrice));const price=prices.size===1?[...prices][0]:null;
     if(price===null)missingRate=true;else rates.add(price);
@@ -47,7 +47,7 @@ function parseSeatCounts(raw,theaterId){
   const total=raw.seats.length,available=Object.values(groups).reduce((n,g)=>n+g.available,0);
   const consistent=total===raw.totalSeatCount&&available===raw.totalAvailableSeatCount;
   return {status:consistent?'ok':'inconsistent',groups,total:consistent?total:null,available,unavailable:consistent?total-available:null,
-    mappedTotal:total,reportedTotal:raw.totalSeatCount,reportedAvailable:raw.totalAvailableSeatCount,pricing:seatPricing(raw)};
+    mappedTotal:total,reportedTotal:raw.totalSeatCount,reportedAvailable:raw.totalAvailableSeatCount,pricing:seatPricing(raw),allSeatPricing:seatPricing(raw,true)};
 }
 
 function publicRecord(input){
@@ -61,10 +61,13 @@ function publicRecord(input){
   if(total!==input.mappedTotal||available!==input.available)throw Error('Invalid category totals');
   if(input.status==='ok'&&(input.total!==total||input.reportedTotal!==total||input.reportedAvailable!==available||input.unavailable!==total-available))throw Error('Invalid complete counts');
   if(input.status==='inconsistent'&&(input.total!==null||input.unavailable!==null||input.reportedTotal===total&&input.reportedAvailable===available))throw Error('Inconsistency must not imply exact totals');
-  const p=input.pricing;
-  if(!p||p.currency!=='USD'||p.basis!=='adult-area-base-price'||!integer(p.pricedReservedSeats)||p.reservedSeats!==groups.standard.reserved||p.pricedReservedSeats>p.reservedSeats||p.unitPriceCents!==null&&(!integer(p.unitPriceCents)||p.unitPriceCents>100000)||p.estimatedGrossCents!==null&&!integer(p.estimatedGrossCents)||(p.pricedReservedSeats===p.reservedSeats)!==(p.estimatedGrossCents!==null))throw Error('Invalid seat pricing');
-  const pricing={currency:'USD',basis:'adult-area-base-price',unitPriceCents:p.unitPriceCents,estimatedGrossCents:p.estimatedGrossCents,pricedReservedSeats:p.pricedReservedSeats,reservedSeats:p.reservedSeats};
-  return {...base,groups,total:input.status==='ok'?total:null,available,unavailable:input.status==='ok'?total-available:null,mappedTotal:total,reportedTotal:input.reportedTotal,reportedAvailable:input.reportedAvailable,pricing};
+  const cleanPricing=(p,reserved)=>{
+    if(!p||p.currency!=='USD'||p.basis!=='adult-area-base-price'||!integer(p.pricedReservedSeats)||p.reservedSeats!==reserved||p.pricedReservedSeats>p.reservedSeats||p.unitPriceCents!==null&&(!integer(p.unitPriceCents)||p.unitPriceCents>100000)||p.estimatedGrossCents!==null&&!integer(p.estimatedGrossCents)||(p.pricedReservedSeats===p.reservedSeats)!==(p.estimatedGrossCents!==null))throw Error('Invalid seat pricing');
+    return {currency:'USD',basis:'adult-area-base-price',unitPriceCents:p.unitPriceCents,estimatedGrossCents:p.estimatedGrossCents,pricedReservedSeats:p.pricedReservedSeats,reservedSeats:p.reservedSeats};
+  };
+  const pricing=cleanPricing(input.pricing,groups.standard.reserved);
+  const allSeatPricing=input.allSeatPricing?cleanPricing(input.allSeatPricing,Object.values(groups).reduce((n,g)=>n+g.reserved,0)):undefined;
+  return {...base,groups,total:input.status==='ok'?total:null,available,unavailable:input.status==='ok'?total-available:null,mappedTotal:total,reportedTotal:input.reportedTotal,reportedAvailable:input.reportedAvailable,pricing,...(allSeatPricing?{allSeatPricing}:{})};
 }
 
 module.exports={DATE,CATEGORIES,parseSeatCounts,publicRecord,areaPrice};
