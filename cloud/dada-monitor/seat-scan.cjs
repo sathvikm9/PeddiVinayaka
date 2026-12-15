@@ -1,15 +1,17 @@
-const {DATE,parseSeatCounts,publicRecord}=require('./seat-counts.cjs');
+const {parseSeatCounts,publicRecord}=require('./seat-counts.cjs');
 const fs=require('node:fs');
 const {SCHEDULE_CST,nextSeatCheck}=require('./seat-schedule.cjs');
 const {snapshotTheaters}=require('./seat-inventory.cjs');
+const {SEAT_DATES,seatWindow}=require('./seat-dates.cjs');
 
 function jobsFrom(input){
-  if(input?.version!==1||input.showDate!==DATE||!Array.isArray(input.theaters)||!Number.isFinite(Date.parse(input.checkedAt))||input.coverage?.complete!==true||input.coverage?.method!=='geographic-zip-sweep')throw Error('Complete current Dec 23 inventory required');
+  if(input?.version!==1||!SEAT_DATES.includes(input.showDate)||!Array.isArray(input.theaters)||!Number.isFinite(Date.parse(input.checkedAt))||input.coverage?.complete!==true||input.coverage?.method!=='geographic-zip-sweep')throw Error('Complete current supported-date inventory required');
+  const window=seatWindow(input.showDate);
   const jobs=[],seen=new Set();
   for(const t of input.theaters)for(const s of t.shows??[]){
     if(typeof t.id!=='string'||typeof s.id!=='string')throw Error('Invalid show identity');
     const time=String(s.localDateTime),local=time.slice(0,19);
-    if(!/^2026-12-(23|24)T\d\d:\d\d:\d\d/.test(time)||local<'2026-12-23T00:00:00'||local>='2026-12-24T04:00:00')throw Error('Out-of-date show inventory');
+    if(!/^2026-12-\d\dT\d\d:\d\d:\d\d/.test(time)||local<window.start||local>=window.end)throw Error('Out-of-date show inventory');
     const key=`${t.id}:${s.id}`;if(seen.has(key))throw Error('Duplicate listing');seen.add(key);
     let hash=null;
     try{const url=new URL(s.bookingUrl),candidate=url.searchParams.get('showtimehashcode');
@@ -69,7 +71,7 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
   const records=jobs.map(job=>publicRecord({...job,...(job.hash?results.get(`${job.theaterId}:${job.hash}`):{status:'unavailable',reason:'not-checked',checkedAt:new Date(now()).toISOString()})}));
   const checkedAt=new Date(now()).toISOString();
   const nextCheckAt=nextSeatCheck(now());
-  return {version:3,movieId:'247784',showDate:DATE,startedAt,checkedAt,sourceCheckedAt:input.checkedAt,nextCheckAt,scheduleCst:SCHEDULE_CST,
+  return {version:3,movieId:'247784',showDate:input.showDate,startedAt,checkedAt,sourceCheckedAt:input.checkedAt,nextCheckAt,scheduleCst:SCHEDULE_CST,
     summary:{shows:records.length,uniqueMaps:unique.size,attempted,rechecked,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:restricted},records,boxofficeTheaters:snapshotTheaters(input,records)};
 }
 

@@ -18,9 +18,10 @@ function snapshotTheaters(inventory,records){
 async function attachSavedInventory({github,context,data}){
   if(data.boxofficeTheaters){data.boxofficeTheaters=snapshotTheaters({theaters:data.boxofficeTheaters},data.records);return data;}
   const until=new Date(Date.parse(data.sourceCheckedAt)+5*60000).toISOString();
-  const commits=await github.rest.repos.listCommits({...context.repo,sha:'dada-live-data',path:'dada.json',until,per_page:10});
+  const path=require('./seat-dates.cjs').inventoryFile(data.showDate);
+  const commits=await github.rest.repos.listCommits({...context.repo,sha:'dada-live-data',path,until,per_page:10});
   for(const commit of commits.data){
-    const result=await github.rest.repos.getContent({...context.repo,path:'dada.json',ref:commit.sha});
+    const result=await github.rest.repos.getContent({...context.repo,path,ref:commit.sha});
     const inventory=JSON.parse(Buffer.from(result.data.content,'base64').toString());
     if(inventory.checkedAt===data.sourceCheckedAt){data.boxofficeTheaters=snapshotTheaters(inventory,data.records);return data;}
   }

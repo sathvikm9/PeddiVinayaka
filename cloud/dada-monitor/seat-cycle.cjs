@@ -1,0 +1,42 @@
+const fs=require('node:fs'),path=require('node:path');
+const {SEAT_DATES,seatFile,inventoryFile,imageFile,seatWindow}=require('./seat-dates.cjs');
+const {scanSeats}=require('./seat-scan.cjs');
+const {attachSavedInventory}=require('./seat-inventory.cjs');
+const {snapshot,publishSeatFeed}=require('./seat-publish.cjs');
+const {renderReport}=require('./boxoffice-report.cjs');
+const {SCHEDULE_CST,nextSeatCheck}=require('./seat-schedule.cjs');
+async function runSeatCycle({github,context,core,onlyDate='both',reportOnly=false,scheduleOnly=false,scan=scanSeats,render=renderReport,publish=publishSeatFeed,now=Date.now,stateDir=path.join(__dirname,'state')}){
+  if(onlyDate!=='both'&&!SEAT_DATES.includes(onlyDate))throw Error('Invalid requested seat date');
+  fs.mkdirSync(stateDir,{recursive:true});const reports=[],failures=[];
+  const read=async file=>{const r=await github.rest.repos.getContent({...context.repo,path:file,ref:'dada-live-data'});if(!r.data.content)throw Error('Published feed missing');return JSON.parse(Buffer.from(r.data.content,'base64').toString());};
+  // One shared workflow serializes dates, preserving the existing request rate.
+  for(const date of SEAT_DATES.filter(d=>onlyDate==='both'||d===onlyDate)){
+    if(now()>=Date.parse(seatWindow(date).stopAt))continue;
+    let restricted=false;
+    try{
+      let data;
+      if(scheduleOnly||reportOnly){
+        data=await read(seatFile(date));if(data.showDate!==date)throw Error('Wrong saved date');
+        if(scheduleOnly){data.scheduleCst=SCHEDULE_CST;data.nextCheckAt=nextSeatCheck(now());data.scheduleUpdatedAt=new Date(now()).toISOString();}
+        else await attachSavedInventory({github,context,data});
+      }else{
+        const input=await read(inventoryFile(date));if(input.showDate!==date)throw Error('Wrong listing date');
+        const diagnostics=[];data=await scan(input,{onInvalidMap:item=>diagnostics.push(item)});
+        restricted=data.summary.accessRestricted===true;
+        core.info(JSON.stringify({showDate:date,checkedAt:data.checkedAt,summary:data.summary,validationFailures:diagnostics}));
+      }
+      const filePath=path.join(stateDir,seatFile(date)),assetPath=scheduleOnly?undefined:path.join(stateDir,imageFile(date));
+      data=snapshot(data);
+      if(!scheduleOnly){render(data,assetPath);data.report={version:1,imageFile:imageFile(date),snapshotAt:data.checkedAt};}
+      fs.writeFileSync(filePath,JSON.stringify(data));
+      await publish({github,context,core,filePath,assetPath});
+      if(!scheduleOnly)reports.push({showDate:date,filePath,assetPath});
+      if(data.summary.accessRestricted){failures.push(`${date}: source access restricted; remaining dates deferred`);break;}
+    }catch(error){failures.push(`${date}: ${error.message}`);core.warning(`Seat cycle ${date} failed; its last published snapshot is retained.`);}
+    if(restricted)break;
+  }
+  const manifest=path.join(stateDir,'dada-seat-cycle.json');fs.writeFileSync(manifest,JSON.stringify({reports,failures}));
+  core.setOutput('report_count',String(reports.length));core.setOutput('failures',String(failures.length));
+  return {reports,failures};
+}
+module.exports={runSeatCycle};

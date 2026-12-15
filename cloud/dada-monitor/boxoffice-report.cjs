@@ -1,5 +1,6 @@
 const fs=require('node:fs'),path=require('node:path');
 const {snapshotTheaters}=require('./seat-inventory.cjs');
+const dateLabel=date=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'long',day:'numeric',year:'numeric'}).format(new Date(date+'T12:00:00Z'));
 const dollars=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n/100);
 const number=n=>n.toLocaleString('en-US');
 const percent=x=>x.capacity?(100*x.booked/x.capacity).toFixed(1)+'%':'n/a';
@@ -32,7 +33,7 @@ function reportSvg(data){
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`);
   rect(0,0,W,H,'#100e0f');rect(0,0,18,H,'#dc4c43');rect(p,64,120,6,'#dc4c43');
   text(p,133,'DADA',78,'#ee6556','start','Barlow Condensed');text(260,124,'USA BOXOFFICE SNAPSHOT',32,'#e6c390');
-  text(W-p,93,'DECEMBER 23, 2026 SHOWS',23,'#e6c390','end');text(W-p,132,checked(d.checkedAt),22,'#bcaea5','end');
+  text(W-p,93,dateLabel(d.showDate).toUpperCase()+' SHOWS',23,'#e6c390','end');text(W-p,132,checked(d.checkedAt),22,'#bcaea5','end');
   text(p,188,'RESERVED-SEAT ESTIMATES  /  ALL SEAT TYPES',20,'#a99a91');
   const metrics=[['ESTIMATED GROSS',dollars(d.totals.grossCents)],['BOOKED / HELD',number(d.totals.booked)],['OCCUPANCY',percent(d.totals)],['THEATRES / SHOWS',`${d.totals.locations} / ${d.totals.shows}`]];
   metrics.forEach(([label,value],i)=>{const x=p+i*575;rect(x,228,535,147,'#241a18',12);text(x+24,267,label,19,'#c3a68b');text(x+24,337,value,56,'#f2d2a0','start','Barlow Condensed');});
@@ -60,5 +61,5 @@ function renderReport(data,file){
   fs.writeFileSync(file,renderer.render().asPng());
   return boxofficeData(data);
 }
-if(require.main===module){const data=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const d=renderReport(data,process.argv[3]);data.report={version:1,imageFile:'dada-boxoffice-latest.png',snapshotAt:data.checkedAt};fs.writeFileSync(process.argv[2],JSON.stringify(data));console.log(JSON.stringify({report:process.argv[3],snapshotAt:d.checkedAt,totals:d.totals}));}
+if(require.main===module){const data=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const d=renderReport(data,process.argv[3]);data.report={version:1,imageFile:require('./seat-dates.cjs').imageFile(data.showDate),snapshotAt:data.checkedAt};fs.writeFileSync(process.argv[2],JSON.stringify(data));console.log(JSON.stringify({report:process.argv[3],snapshotAt:d.checkedAt,totals:d.totals}));}
 module.exports={boxofficeData,reportSvg,renderReport,checked};
