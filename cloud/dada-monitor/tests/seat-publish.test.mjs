@@ -11,6 +11,7 @@ test('seat publication is separate and scheduled on the server at 11 AM, 4 PM an
   const workflow=readFileSync(new URL('../../../.github/workflows/dada-seats-dec23.yml',import.meta.url),'utf8');
   assert.match(workflow,/0 3,17,22/);assert.match(workflow,/2026-12-25T14:00:00Z/);assert.doesNotMatch(workflow,/playwright|npm start/i);
   assert.match(workflow,/github.event_name == 'schedule' \|\| inputs.report_only == true/);
+  assert.match(workflow,/vars\.DADA_REPORT_EMAIL_ENABLED == 'true'/);
   const publisher=readFileSync(new URL('../seat-publish.cjs',import.meta.url),'utf8');assert.match(publisher,/base_tree:base/);assert.match(publisher,/force:false/);
 });
 test('seat feed validation cannot silently accept a different date',()=>{assert.throws(()=>snapshot({version:1,showDate:'2026-12-24'}));});

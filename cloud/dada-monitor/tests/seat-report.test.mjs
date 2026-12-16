@@ -23,6 +23,8 @@ test('white report uses the artwork PNG, revised headings and requested summarie
   for(const label of ['USA BOXOFFICE','Premiers - December 23rd shows','TOTAL GROSS','TICKETS BOOKED','TOTAL OCCUPANCY','THEATRES &amp; SHOWS','CHAIN SUMMARY'])assert.ok(svg.includes(label),label);
   assert.match(svg,/\$3,481\.04/);assert.equal((svg.match(/>TOTAL<\/text>/g)||[]).length,2);
   assert.doesNotMatch(svg,/USA BOXOFFICE SNAPSHOT|RESERVED-SEAT ESTIMATES|ALL SEAT TYPES|MAP COVERAGE|Reserved\/held places|Missing maps are unknown/i);
+  assert.match(svg,/font-size="20" font-weight="700" fill="#101114"/);
+  assert.match(svg,/font-size="27" font-weight="500" fill="#101114"/);
   assert.deepEqual(boxofficeData(d).totals,boxofficeData(d).states.reduce((a,s)=>{for(const k of Object.keys(a))a[k]+=s[k];return a;},Object.fromEntries(Object.keys(boxofficeData(d).totals).map(k=>[k,0]))));
   assert.deepEqual(boxofficeData(d).totals,boxofficeData(d).chains.reduce((a,s)=>{for(const k of Object.keys(a))a[k]+=s[k];return a;},Object.fromEntries(Object.keys(boxofficeData(d).totals).map(k=>[k,0]))));
 });

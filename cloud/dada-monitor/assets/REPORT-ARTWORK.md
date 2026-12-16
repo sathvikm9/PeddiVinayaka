@@ -14,3 +14,12 @@ The PNG report omits the old snapshot subtitle and three footer paragraphs.
 Gross remains explicitly estimated, unknown table values remain N/A, and the
 underlying JSON/website/email explanations keep data-quality details. Dollar
 values show cents so state and chain totals reconcile to the exact same sums.
+
+Static IBM Plex Sans Medium/SemiBold/Bold fonts are bundled so server output
+uses real font weights, with bold table headers and larger near-black body text.
+
+Report email delivery is separately gated by the repository variable
+`DADA_REPORT_EMAIL_ENABLED`. It is currently false at the user's request after
+Gmail rejected the configured credentials. Rendering, publication, downloads
+and the three daily seat slots continue unchanged. Only enable delivery after
+the owner updates the SMTP secret and explicitly requests email to resume.

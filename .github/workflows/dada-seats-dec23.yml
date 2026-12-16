@@ -18,6 +18,10 @@ on:
         description: Render and email the saved completed snapshots without rechecking seats
         type: boolean
         default: false
+      email_report:
+        description: Send a report email for manual report-only runs; false renders/publishes without email
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -74,7 +78,7 @@ jobs:
             cloud/dada-monitor/state/dada-seat-cycle.json
           retention-days: 7
       - name: Email one report bundle for the completed cycle
-        if: steps.active.outputs.run == 'true' && inputs.schedule_only != true && steps.cycle.outputs.report_count != '0' && (github.event_name == 'schedule' || inputs.report_only == true) && github.run_attempt == 1
+        if: vars.DADA_REPORT_EMAIL_ENABLED == 'true' && steps.active.outputs.run == 'true' && inputs.schedule_only != true && steps.cycle.outputs.report_count != '0' && (github.event_name == 'schedule' || inputs.report_only == true && inputs.email_report != false) && github.run_attempt == 1
         env:
           DADA_REPORT_SMTP_HOST: ${{ secrets.DADA_REPORT_SMTP_HOST }}
           DADA_REPORT_SMTP_PORT: ${{ secrets.DADA_REPORT_SMTP_PORT }}
