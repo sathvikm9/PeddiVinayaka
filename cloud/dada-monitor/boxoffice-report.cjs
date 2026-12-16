@@ -5,9 +5,9 @@ const number=n=>n.toLocaleString('en-US');
 const percent=x=>x.capacity?(100*x.booked/x.capacity).toFixed(1)+'%':'n/a';
 const checked=iso=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(iso));
 const ordinal=n=>`${n}${n%100>=11&&n%100<=13?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th')}`;
-function reportTime(iso){
-  const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true,timeZoneName:'short'}).formatToParts(new Date(iso)).map(x=>[x.type,x.value]));
-  return `${p.month} ${ordinal(Number(p.day))}, ${p.year} ${p.hour}:${p.minute}${p.dayPeriod.toLowerCase()} ${p.timeZoneName}`;
+function reportTime(iso,timeZone='America/Chicago'){
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone,month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true,timeZoneName:'short'}).formatToParts(new Date(iso)).map(x=>[x.type,x.value]));
+  return `${p.month} ${ordinal(Number(p.day))}, ${p.year} ${p.hour}:${p.minute}${p.dayPeriod.toLowerCase()} ${timeZone==='Asia/Kolkata'?'IST':p.timeZoneName}`;
 }
 function showDateLine(date){
   const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'long',day:'numeric'}).formatToParts(new Date(date+'T12:00:00Z')).map(x=>[x.type,x.value]));
@@ -52,9 +52,14 @@ function reportSvg(data){
   out.push(`<image x="${p}" y="54" width="370" height="130" preserveAspectRatio="xMinYMid meet" xlink:href="data:image/png;base64,${logo}"/>`);
   rect(484,76,2,88,rule);text(528,143,'USA BOXOFFICE',68,ink,'start','Barlow Condensed',700);
   text(p,232,showDateLine(d.showDate),34,red,'start','IBM Plex Sans',600);
-  text(W-p,232,`Data at ${reportTime(d.checkedAt)}`,28,muted,'end');rect(p,258,W-2*p,2,rule);
+  text(W-p,207,`Data at ${reportTime(d.checkedAt)}`,28,muted,'end');
+  text(W-p,244,reportTime(d.checkedAt,'Asia/Kolkata'),28,muted,'end');rect(p,258,W-2*p,2,rule);
   const metrics=[['TOTAL GROSS',d.totals.priced?dollars(d.totals.grossCents):'N/A',d.totals.priced<d.totals.shows?'Estimated (partial)':'Estimated'],['TICKETS BOOKED',d.totals.known?number(d.totals.booked):'N/A',''],['TOTAL OCCUPANCY',percent(d.totals),''],['THEATRES & SHOWS',`${d.totals.locations} / ${d.totals.shows}`,'']];
-  metrics.forEach(([label,value,note],i)=>{const x=p+i*564;rect(x,294,548,154,pale,12);text(x+26,336,label,24,ink,'start','IBM Plex Sans',600);text(x+26,414,value,72,i===0?red:ink,'start','Barlow Condensed',700);if(note)text(x+522,336,note,19,red,'end');});
+  metrics.forEach(([label,value,note],i)=>{
+    const x=p+i*564;rect(x,294,548,154,i===0?'#fde7ea':i===1?'#fff0c9':pale,12);
+    if(i<2)rect(x+24,294,500,5,i===0?red:'#ad791b',2);
+    text(x+26,336,label,24,ink,'start','IBM Plex Sans',600);text(x+26,414,value,72,i===0?red:ink,'start','Barlow Condensed',700);if(note)text(x+522,336,note,19,red,'end');
+  });
   heading(p,502,'STATE BREAKDOWN',left);heading(rx,502,`TOP ${ranked.length} GROSSING THEATRES`,right);
   const leftCols=columns(p,left);tableHeader(p,542,left,leftCols,['STATE','THEATRES','SHOWS','TICKETS','OCC.','EST. GROSS']);
   d.states.forEach((x,i)=>{const y=bodyY+i*stateRow;if(i%2)rect(p,y,left,stateRow,pale);[x.name,...values(x)].forEach((v,k)=>text(leftCols[k],y+30,v,27,ink,k?'end':'start','IBM Plex Sans',k===0?600:500));});

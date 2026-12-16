@@ -18,6 +18,10 @@ values show cents so state and chain totals reconcile to the exact same sums.
 Static IBM Plex Sans Medium/SemiBold/Bold fonts are bundled so server output
 uses real font weights, with bold table headers and larger near-black body text.
 
+The actual scan instant is displayed in both America/Chicago and Asia/Kolkata,
+with a full date on each line so IST date rollover is explicit. Total Gross
+and Tickets Booked use rose and warm-gold highlighted cards, respectively.
+
 Report email delivery is separately gated by the repository variable
 `DADA_REPORT_EMAIL_ENABLED`. It is currently false at the user's request after
 Gmail rejected the configured credentials. Rendering, publication, downloads

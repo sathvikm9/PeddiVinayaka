@@ -34,6 +34,14 @@ test('report date labels use actual Central scan time and date ordinals, not the
   assert.equal(showDateLine('2026-12-24'),'December 24th shows');
   assert.match(reportTime('2026-12-11T17:00:00Z'),/Dec 11th,/);
 });
+test('report includes Central and IST times with independent dates and highlighted gross/ticket cards',()=>{
+  assert.equal(reportTime('2026-12-16T03:00:00Z','Asia/Kolkata'),'Dec 16th, 2026 8:30am IST');
+  assert.equal(reportTime('2026-12-31T21:00:00Z','Asia/Kolkata'),'Jan 1st, 2027 2:30am IST');
+  const d=fixture();d.checkedAt='2026-12-15T22:04:51.359Z';const svg=reportSvg(d);
+  assert.match(svg,/Data at Dec 15th, 2026 4:04pm CST/);assert.match(svg,/Dec 16th, 2026 3:34am IST/);
+  assert.match(svg,/fill="#fde7ea"/);assert.match(svg,/fill="#fff0c9"/);
+  assert.equal(d.checkedAt,'2026-12-15T22:04:51.359Z');
+});
 test('report-only recovery requires the original source timestamp, never current inventory',async()=>{
   const d=fixture();delete d.boxofficeTheaters;
   const github={rest:{repos:{listCommits:async()=>({data:[{sha:'new'},{sha:'exact'}]}),getContent:async({ref})=>({data:{content:Buffer.from(JSON.stringify({checkedAt:ref==='exact'?d.sourceCheckedAt:d.checkedAt,theaters:fixture().boxofficeTheaters})).toString('base64')}})}}};
