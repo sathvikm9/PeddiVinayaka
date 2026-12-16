@@ -1,6 +1,10 @@
 const fs=require('node:fs'),path=require('node:path');
 const {snapshotTheaters}=require('./seat-inventory.cjs');
-const dollars=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100);
+function roundGrossDollars(cents){
+  if(!Number.isSafeInteger(cents)||cents<0)throw Error('Gross must be nonnegative integer cents');
+  return Math.floor(cents/100)+(cents%100>=40?1:0);
+}
+const dollars=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0,maximumFractionDigits:0}).format(roundGrossDollars(n));
 const number=n=>n.toLocaleString('en-US');
 const percent=x=>x.capacity?(100*x.booked/x.capacity).toFixed(1)+'%':'n/a';
 const checked=iso=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(iso));
@@ -36,8 +40,8 @@ const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 function reportSvg(data){
   const d=boxofficeData(data),W=2400,p=80,left=940,right=1220,rx=1100,bodyY=588,stateRow=44,rankRow=62,chainRow=50;
   const ranked=d.ranked.slice(0,d.states.length<22?15:20),stateBottom=bodyY+d.states.length*stateRow,rankBottom=bodyY+ranked.length*rankRow;
-  const chainLeft=d.states.length<22,cx=chainLeft?p:rx,cw=chainLeft?left:right,cy=(chainLeft?stateBottom:rankBottom)+142,chainBody=cy+80;
-  const H=Math.max(stateBottom+62,rankBottom+62,chainBody+d.chains.length*chainRow+62)+80,out=[];
+  const chainLeft=d.states.length<22,cx=chainLeft?p:rx,cw=chainLeft?left:right,cy=(chainLeft?stateBottom+62:rankBottom)+80,chainBody=cy+80;
+  const H=Math.max(stateBottom+62,rankBottom,chainBody+d.chains.length*chainRow+62)+80,out=[];
   const ink='#101114',muted='#292d33',red='#ad1f2d',rule='#c9cfd6',pale='#f6f7f9';
   const text=(x,y,t,size=26,color=ink,anchor='start',font='IBM Plex Sans',weight=500)=>out.push(`<text x="${x}" y="${y}" font-family="${font}" font-size="${size}" font-weight="${weight}" fill="${color}" text-anchor="${anchor}">${escape(t)}</text>`);
   const rect=(x,y,w,h,fill,round=0)=>out.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${round}" fill="${fill}"/>`);
@@ -54,11 +58,11 @@ function reportSvg(data){
   text(p,232,showDateLine(d.showDate),34,red,'start','IBM Plex Sans',600);
   text(W-p,207,`Data at ${reportTime(d.checkedAt)}`,28,muted,'end');
   text(W-p,244,reportTime(d.checkedAt,'Asia/Kolkata'),28,muted,'end');rect(p,258,W-2*p,2,rule);
-  const metrics=[['TOTAL GROSS',d.totals.priced?dollars(d.totals.grossCents):'N/A',d.totals.priced<d.totals.shows?'Estimated (partial)':'Estimated'],['TICKETS BOOKED',d.totals.known?number(d.totals.booked):'N/A',''],['TOTAL OCCUPANCY',percent(d.totals),''],['THEATRES & SHOWS',`${d.totals.locations} / ${d.totals.shows}`,'']];
-  metrics.forEach(([label,value,note],i)=>{
+  const metrics=[['TOTAL GROSS',d.totals.priced?dollars(d.totals.grossCents):'N/A'],['TICKETS BOOKED',d.totals.known?number(d.totals.booked):'N/A'],['TOTAL OCCUPANCY',percent(d.totals)],['THEATRES & SHOWS',`${d.totals.locations} / ${d.totals.shows}`]];
+  metrics.forEach(([label,value],i)=>{
     const x=p+i*564;rect(x,294,548,154,i===0?'#fde7ea':i===1?'#fff0c9':pale,12);
     if(i<2)rect(x+24,294,500,5,i===0?red:'#ad791b',2);
-    text(x+26,336,label,24,ink,'start','IBM Plex Sans',600);text(x+26,414,value,72,i===0?red:ink,'start','Barlow Condensed',700);if(note)text(x+522,336,note,19,red,'end');
+    text(x+26,336,label,24,ink,'start','IBM Plex Sans',600);text(x+26,414,value,72,i===0?red:ink,'start','Barlow Condensed',700);
   });
   heading(p,502,'STATE BREAKDOWN',left);heading(rx,502,`TOP ${ranked.length} GROSSING THEATRES`,right);
   const leftCols=columns(p,left);tableHeader(p,542,left,leftCols,['STATE','THEATRES','SHOWS','TICKETS','OCC.','EST. GROSS']);
@@ -67,9 +71,6 @@ function reportSvg(data){
   const rcols=[rx+22,rx+right-420,rx+right-265,rx+right-155,rx+right-22];
   tableHeader(rx,542,right,rcols,['THEATRE / LOCATION','EST. GROSS','TICKETS','SHOWS','OCC.']);
   ranked.forEach((x,i)=>{const y=bodyY+i*rankRow;if(i%2)rect(rx,y,right,rankRow,pale);const name=x.name.length>43?x.name.slice(0,40)+'...':x.name;text(rcols[0],y+27,name,26,ink,'start','IBM Plex Sans',600);text(rcols[0],y+50,`${x.city}, ${x.state}`,20,muted);[dollars(x.grossCents),number(x.booked),number(x.shows),percent(x)].forEach((v,k)=>text(rcols[k+1],y+38,v,27,k===0?red:ink,'end','IBM Plex Sans',k===0?600:500));});
-  const topTotal=ranked.reduce((a,t)=>{for(const k of Object.keys(a))a[k]+=t[k];return a;},blank());
-  rect(rx,rankBottom,right,62,pale,4);rect(rx,rankBottom,right,2,rule);
-  [`TOP ${ranked.length} TOTAL`,dollars(topTotal.grossCents),number(topTotal.booked),number(topTotal.shows),percent(topTotal)].forEach((v,k)=>text(rcols[k],rankBottom+40,v,26,ink,k?'end':'start','IBM Plex Sans',700));
   heading(cx,cy,'CHAIN SUMMARY',cw);const chainCols=columns(cx,cw);
   tableHeader(cx,cy+34,cw,chainCols,['CHAIN','THEATRES','SHOWS','TICKETS','OCC.','EST. GROSS']);
   d.chains.forEach((x,i)=>{const y=chainBody+i*chainRow;if(i%2)rect(cx,y,cw,chainRow,pale);[x.name,...values(x)].forEach((v,k)=>text(chainCols[k],y+33,v,27,ink,k?'end':'start','IBM Plex Sans',k===0?600:500));});
@@ -84,4 +85,4 @@ function renderReport(data,file){
   return boxofficeData(data);
 }
 if(require.main===module){const data=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const d=renderReport(data,process.argv[3]);data.report={version:1,imageFile:require('./seat-dates.cjs').imageFile(data.showDate),snapshotAt:data.checkedAt};fs.writeFileSync(process.argv[2],JSON.stringify(data));console.log(JSON.stringify({report:process.argv[3],snapshotAt:d.checkedAt,totals:d.totals}));}
-module.exports={boxofficeData,reportSvg,renderReport,checked,reportTime,showDateLine};
+module.exports={boxofficeData,reportSvg,renderReport,checked,reportTime,showDateLine,roundGrossDollars};

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const {snapshotTheaters,attachSavedInventory}=require('../seat-inventory.cjs');
-const {boxofficeData,reportSvg,reportTime,showDateLine}=require('../boxoffice-report.cjs');
+const {boxofficeData,reportSvg,reportTime,showDateLine,roundGrossDollars}=require('../boxoffice-report.cjs');
 const {sendReport}=require('../send-boxoffice-report.cjs');
 const record=(id,state)=>({theaterId:id,showId:'1',hash:'v2-'+id,localDateTime:'2026-12-23T17:00:00-06:00',status:state||'ok',groups:{standard:{total:261,reserved:106},wheelchair:{total:5,reserved:0},companion:{total:5,reserved:0}},allSeatPricing:{estimatedGrossCents:174052}});
 const theatre=(id,state)=>({id,name:'Regal & '+id,city:'Test',state,chainCode:'REGL',shows:[{id:'1',localDateTime:'2026-12-23T17:00:00-06:00'}]});
@@ -21,8 +21,9 @@ test('report is weighted across all mapped types, unknown is not zero, states so
 test('white report uses the artwork PNG, revised headings and requested summaries, without removed footer copy',()=>{
   const d=fixture(),svg=reportSvg(d);assert.match(svg,/fill="#ffffff"/);assert.match(svg,/data:image\/png;base64,/);
   for(const label of ['USA BOXOFFICE','Premiers - December 23rd shows','TOTAL GROSS','TICKETS BOOKED','TOTAL OCCUPANCY','THEATRES &amp; SHOWS','CHAIN SUMMARY'])assert.ok(svg.includes(label),label);
-  assert.match(svg,/\$3,481\.04/);assert.equal((svg.match(/>TOTAL<\/text>/g)||[]).length,2);
+  assert.match(svg,/\$3,481</);assert.equal((svg.match(/>TOTAL<\/text>/g)||[]).length,2);
   assert.doesNotMatch(svg,/USA BOXOFFICE SNAPSHOT|RESERVED-SEAT ESTIMATES|ALL SEAT TYPES|MAP COVERAGE|Reserved\/held places|Missing maps are unknown/i);
+  assert.doesNotMatch(svg,/TOP \d+ TOTAL|Estimated \(partial\)|>Estimated</);
   assert.match(svg,/font-size="20" font-weight="700" fill="#101114"/);
   assert.match(svg,/font-size="27" font-weight="500" fill="#101114"/);
   assert.deepEqual(boxofficeData(d).totals,boxofficeData(d).states.reduce((a,s)=>{for(const k of Object.keys(a))a[k]+=s[k];return a;},Object.fromEntries(Object.keys(boxofficeData(d).totals).map(k=>[k,0]))));
@@ -41,6 +42,13 @@ test('report includes Central and IST times with independent dates and highlight
   assert.match(svg,/Data at Dec 15th, 2026 4:04pm CST/);assert.match(svg,/Dec 16th, 2026 3:34am IST/);
   assert.match(svg,/fill="#fde7ea"/);assert.match(svg,/fill="#fff0c9"/);
   assert.equal(d.checkedAt,'2026-12-15T22:04:51.359Z');
+});
+test('whole-dollar gross display uses the confirmed 40-cent threshold without altering underlying sums',()=>{
+  for(const [cents,display]of [[0,0],[39,0],[40,1],[99,1],[100,1],[100000,1000],[100039,1000],[100040,1001],[100099,1001]])assert.equal(roundGrossDollars(cents),display);
+  assert.throws(()=>roundGrossDollars(-1));assert.throws(()=>roundGrossDollars(1.5));
+  const d=fixture(),before=JSON.stringify(d),svg=reportSvg(d);
+  assert.doesNotMatch(svg,/\$[\d,]+\.\d{2}/);assert.doesNotMatch(svg,/TOP \d+ TOTAL|Estimated \(partial\)/);
+  assert.equal(boxofficeData(d).totals.grossCents,348104);assert.equal(JSON.stringify(d),before);
 });
 test('report-only recovery requires the original source timestamp, never current inventory',async()=>{
   const d=fixture();delete d.boxofficeTheaters;

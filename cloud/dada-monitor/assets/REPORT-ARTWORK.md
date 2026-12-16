@@ -10,10 +10,17 @@ Report text and all data are deterministic SVG-to-PNG output. AI image
 generation is not used to generate numbers or tables. The white layout uses
 the bundled OFL-licensed fonts, original red branding, and readable table rules.
 
-The PNG report omits the old snapshot subtitle and three footer paragraphs.
-Gross remains explicitly estimated, unknown table values remain N/A, and the
-underlying JSON/website/email explanations keep data-quality details. Dollar
-values show cents so state and chain totals reconcile to the exact same sums.
+The PNG report omits the old snapshot subtitle, three footer paragraphs,
+top-theatres subtotal and the Estimated (partial) card note. Table columns
+retain EST. GROSS, unknown values remain N/A, and the underlying JSON/website
+explanations keep data-quality details.
+
+Gross display uses the owner's confirmed whole-dollar threshold: a remainder
+of 00-39 cents rounds down, and 40-99 cents rounds up. Thus 1000.39 displays as
+1000, and 1000.40 as 1001. Stored cents and all aggregation remain unchanged;
+each aggregate is rounded only for display, not summed from rounded child rows.
+As with any independently rounded rows, their printed sum can differ slightly
+from the printed aggregate. State and chain TOTAL rows remain in the report.
 
 Static IBM Plex Sans Medium/SemiBold/Bold fonts are bundled so server output
 uses real font weights, with bold table headers and larger near-black body text.
