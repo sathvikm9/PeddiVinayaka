@@ -18,7 +18,18 @@ function showDateLine(date){
   return `${date==='2026-12-23'?'Premiers - ':''}${p.month} ${ordinal(Number(p.day))} shows`;
 }
 const blank=()=>({locations:0,shows:0,known:0,priced:0,booked:0,capacity:0,grossCents:0});
-const chain=t=>({AMC:'AMC',CNMK:'Cinemark',REGL:'Regal',REG:'Regal',GLXY:'Galaxy',RTSIND:'Other'}[t.chainCode]||t.chainCode||'Other');
+const chainOrder=['Regal','Cinemark','AMC','Independent/Others'];
+function chain(t){
+  const code=typeof t.chainCode==='string'?t.chainCode.trim().toUpperCase():'';
+  const codes={AMC:'AMC',CNMK:'Cinemark',REGL:'Regal',REG:'Regal',RGC:'Regal',REGAL:'Regal'};
+  if(Object.hasOwn(codes,code))return codes[code];
+  if(!code){
+    if(/^AMC\b/i.test(t.name))return 'AMC';
+    if(/^(?:Cinemark|Century)\b/i.test(t.name))return 'Cinemark';
+    if(/^Regal\b/i.test(t.name))return 'Regal';
+  }
+  return 'Independent/Others';
+}
 function boxofficeData(data){
   const theaters=snapshotTheaters({theaters:data.boxofficeTheaters},data.records),index=new Map(data.records.map(r=>[`${r.theaterId}:${r.showId}`,r]));
   const states=new Map(),chains=new Map(),totals=blank(),ranked=[];
@@ -34,11 +45,11 @@ function boxofficeData(data){
     for(const [map,key]of [[states,t.state],[chains,chain(t)]]){if(!map.has(key))map.set(key,{name:key,...blank()});const a=map.get(key);for(const k of Object.keys(blank()))a[k]+=x[k];}
     ranked.push({name:t.name,city:t.city,state:t.state,...x});
   }
-  return {checkedAt:data.checkedAt,showDate:data.showDate,totals,states:[...states.values()].sort((a,b)=>a.name.localeCompare(b.name)),chains:[...chains.values()].sort((a,b)=>b.grossCents-a.grossCents),ranked:ranked.filter(t=>t.priced).sort((a,b)=>b.grossCents-a.grossCents||b.booked-a.booked||a.name.localeCompare(b.name)).slice(0,20)};
+  return {checkedAt:data.checkedAt,showDate:data.showDate,totals,states:[...states.values()].sort((a,b)=>a.name.localeCompare(b.name)),chains:[...chains.values()].sort((a,b)=>chainOrder.indexOf(a.name)-chainOrder.indexOf(b.name)),ranked:ranked.filter(t=>t.priced).sort((a,b)=>b.grossCents-a.grossCents||b.booked-a.booked||a.name.localeCompare(b.name)).slice(0,20)};
 }
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 function reportSvg(data){
-  const d=boxofficeData(data),W=2400,p=80,left=940,right=1220,rx=1100,bodyY=588,stateRow=44,rankRow=62,chainRow=50;
+  const d=boxofficeData(data),W=2400,p=80,left=940,right=1220,rx=1100,bodyY=588,stateRow=44,rankRow=62,chainRow=64;
   const ranked=d.ranked.slice(0,d.states.length<22?15:20),stateBottom=bodyY+d.states.length*stateRow,rankBottom=bodyY+ranked.length*rankRow;
   const chainLeft=d.states.length<22,cx=chainLeft?p:rx,cw=chainLeft?left:right,cy=(chainLeft?stateBottom+62:rankBottom)+80,chainBody=cy+80;
   const H=Math.max(stateBottom+62,rankBottom,chainBody+d.chains.length*chainRow+62)+80,out=[];
@@ -73,7 +84,14 @@ function reportSvg(data){
   ranked.forEach((x,i)=>{const y=bodyY+i*rankRow;if(i%2)rect(rx,y,right,rankRow,pale);const name=x.name.length>43?x.name.slice(0,40)+'...':x.name;text(rcols[0],y+27,name,26,ink,'start','IBM Plex Sans',600);text(rcols[0],y+50,`${x.city}, ${x.state}`,20,muted);[dollars(x.grossCents),number(x.booked),number(x.shows),percent(x)].forEach((v,k)=>text(rcols[k+1],y+38,v,27,k===0?red:ink,'end','IBM Plex Sans',k===0?600:500));});
   heading(cx,cy,'CHAIN SUMMARY',cw);const chainCols=columns(cx,cw);
   tableHeader(cx,cy+34,cw,chainCols,['CHAIN','THEATRES','SHOWS','TICKETS','OCC.','EST. GROSS']);
-  d.chains.forEach((x,i)=>{const y=chainBody+i*chainRow;if(i%2)rect(cx,y,cw,chainRow,pale);[x.name,...values(x)].forEach((v,k)=>text(chainCols[k],y+33,v,27,ink,k?'end':'start','IBM Plex Sans',k===0?600:500));});
+  d.chains.forEach((x,i)=>{
+    const y=chainBody+i*chainRow;if(i%2)rect(cx,y,cw,chainRow,pale);
+    if(x.name==='Independent/Others'){
+      text(chainCols[0],y+26,'Independent/',24,ink,'start','IBM Plex Sans',600);
+      text(chainCols[0],y+53,'Others',24,ink,'start','IBM Plex Sans',600);
+    }else text(chainCols[0],y+40,x.name,27,ink,'start','IBM Plex Sans',600);
+    values(x).forEach((v,k)=>text(chainCols[k+1],y+40,v,27,ink,'end','IBM Plex Sans',500));
+  });
   totalRow(cx,chainBody+d.chains.length*chainRow,cw,chainCols,'TOTAL',d.totals);
   out.push('</svg>');return out.join('');
 }

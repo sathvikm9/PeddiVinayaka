@@ -18,6 +18,19 @@ test('report is weighted across all mapped types, unknown is not zero, states so
   const d=fixture(),out=boxofficeData(d);assert.equal(out.totals.booked,212);assert.equal(out.totals.capacity,542);assert.equal(out.totals.grossCents,348104);assert.equal(out.totals.shows,3);assert.equal(out.totals.known,2);assert.deepEqual(out.states.map(s=>s.name),['AL','TX']);
   const svg=reportSvg(d);assert.match(svg,/39.1%/);assert.match(svg,/Regal &amp; a/);assert.doesNotMatch(svg,/FORMAT BREAKDOWN|watermark/i);
 });
+test('chain summary merges every other chain and conserves exact totals',()=>{
+  const codes=['AMC','CNMK','REGL','REG','RGC','REGAL','GLXY','NATA','EMAG','RTSIND','NEXT',''];
+  const d=fixture();d.records=codes.map((_,i)=>record(String(i)));
+  d.boxofficeTheaters=codes.map((code,i)=>({...theatre(String(i),'TX'),name:'Cinema '+i,chainCode:code}));
+  const before=JSON.stringify(d),out=boxofficeData(d);
+  assert.deepEqual(out.chains.map(c=>[c.name,c.locations]),[['Regal',4],['Cinemark',1],['AMC',1],['Independent/Others',6]]);
+  for(const key of Object.keys(out.totals))assert.equal(out.chains.reduce((n,c)=>n+c[key],0),out.totals[key],key);
+  assert.equal(out.totals.shows,codes.length);assert.equal(JSON.stringify(d),before);
+  const svg=reportSvg(d);assert.match(svg,/>Independent\/<\/text>/);assert.match(svg,/>Others<\/text>/);
+  assert.doesNotMatch(svg,/>Galaxy<|>NEXT<|>NATA</);
+  const legacy=fixture();delete legacy.boxofficeTheaters[0].chainCode;legacy.boxofficeTheaters[0].name='AMC Legacy';
+  assert.ok(boxofficeData(legacy).chains.some(c=>c.name==='AMC'));
+});
 test('white report uses the artwork PNG, revised headings and requested summaries, without removed footer copy',()=>{
   const d=fixture(),svg=reportSvg(d);assert.match(svg,/fill="#ffffff"/);assert.match(svg,/data:image\/png;base64,/);
   for(const label of ['USA BOXOFFICE','Premiers - December 23rd shows','TOTAL GROSS','TICKETS BOOKED','TOTAL OCCUPANCY','THEATRES &amp; SHOWS','CHAIN SUMMARY'])assert.ok(svg.includes(label),label);
