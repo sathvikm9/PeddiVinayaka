@@ -26,18 +26,21 @@ jobs:
         with:
           node-version: '22'
       - name: Install HTML parser; no browser installation
+        working-directory: cloud/dada-canada
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Test parsing and session safety
-        run: node --test cloud/dada-monitor/tests/omni-seats.test.mjs
+        working-directory: cloud/dada-canada
+        run: npm test
       - name: Fetch Canadian showtimes and seat maps without a browser
+        working-directory: cloud/dada-canada
         env:
           OMNI_ONLY_DATE: ${{ inputs.only_date }}
-        run: node cloud/dada-monitor/omni-scan.cjs
+        run: npm start
       - name: Save server results, including failed-map diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: dada-canada-server-results
-          path: cloud/dada-monitor/state/dada-canada-server.json
+          path: cloud/dada-canada/state/dada-canada-server.json
           if-no-files-found: warn
           retention-days: 7

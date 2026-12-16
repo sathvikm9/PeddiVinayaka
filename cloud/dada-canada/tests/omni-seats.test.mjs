@@ -1,3 +1,4 @@
+// These tests run only with the Canada package's own clean dependency install.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';

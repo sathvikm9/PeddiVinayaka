@@ -1,0 +1,36 @@
+name: Dada monitor clean-install tests
+
+on:
+  push:
+    branches: [PeddiVinayaka]
+    paths: ['cloud/dada-monitor/**', 'cloud/dada-canada/**', '.github/workflows/dada-*.yml']
+  pull_request:
+    paths: ['cloud/dada-monitor/**', 'cloud/dada-canada/**', '.github/workflows/dada-*.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dada-monitor-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [dada-monitor, dada-canada]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+      - name: Install only this package's declared dependencies
+        working-directory: cloud/${{ matrix.package }}
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run offline tests without root or sibling dependencies
+        working-directory: cloud/${{ matrix.package }}
+        run: npm test

@@ -1,7 +1,7 @@
 const fs=require('node:fs/promises'),path=require('node:path');
 const {setTimeout:delay}=require('node:timers/promises');
 const {THEATRES,DATES,listings,createSession,fetchMap}=require('./omni-seats.cjs');
-async function run({dates=DATES,output='cloud/dada-monitor/state/dada-canada-server.json'}={}){
+async function run({dates=DATES,output=path.join(__dirname,'state/dada-canada-server.json')}={}){
   if(!dates.length||dates.some(d=>!DATES.includes(d)))throw Error('Unsupported dates');
   const data={version:1,movie:'Dada - Telugu',country:'CA',currency:null,timeZone:'America/Toronto',startedAt:new Date().toISOString(),dates,records:[],discoveryErrors:[],accessRestricted:false},shows=[],cssCache=new Map();
   for(const slug of Object.keys(THEATRES)){

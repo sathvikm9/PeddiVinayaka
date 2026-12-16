@@ -1,3 +1,4 @@
+// This package owns its HTML-parser dependency independently of the USA monitor.
 const {load}=require('cheerio');
 const THEATRES={york:'York Cinemas',albion:'Albion Cinemas',woodside:'Woodside', 'central-parkway':'Central Parkway'};
 const DATES=['2026-12-23','2026-12-24'];

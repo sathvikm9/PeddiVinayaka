@@ -1,6 +1,6 @@
 # DADA Canadian server feasibility collector
 
-This is an isolated, manual-only server test for York, Albion, Woodside and
+This is an independently packaged, manual-only server test for York, Albion, Woodside and
 Central Parkway, for December 23 and 24, 2026. It does not modify USA feeds,
 send emails, publish the website, or add a recurring schedule.
 
@@ -11,9 +11,10 @@ Node 22, built-in fetch and Cheerio. No Chrome, Playwright, browser session,
 user login, saved cookie, laptop process or secret is required.
 
 ```sh
+cd cloud/dada-canada
 npm ci --ignore-scripts --no-audit --no-fund
-node --test cloud/dada-monitor/tests/omni-seats.test.mjs
-node cloud/dada-monitor/omni-scan.cjs
+npm test
+npm start
 ```
 
 Run both dates on GitHub:
@@ -27,6 +28,11 @@ The resulting `dada-canada-server-results` artifact contains public seat-level
 inventory, capacity, available/occupied/blocked counts, listed prices, estimates,
 check times, diagnostics and an explicit completeness flag. Failures remain
 unknown rather than zero. Cookies, CSRF tokens and request bodies are not saved.
+
+Dependencies, tests and generated state belong to `cloud/dada-canada`, not
+`cloud/dada-monitor`. USA schedules must never need Canada's HTML parser or
+discover its tests. The offline monitor-package CI installs each package in
+isolation so an unrelated root-level node_modules cannot hide missing dependencies.
 
 ## Normal website flow, not an undocumented inventory API
 
