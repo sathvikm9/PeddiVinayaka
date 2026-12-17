@@ -7,12 +7,13 @@ const {SEAT_DATES,seatFile,imageFile,seatWindow}=require('./seat-dates.cjs');
 const {cleanSeatHistory,applySoldOutHistory}=require('./seat-history.cjs');
 
 function snapshot(input){
+  if(input?.revisedAt!==undefined&&(!Number.isFinite(Date.parse(input.revisedAt))||Date.parse(input.revisedAt)<Date.parse(input.checkedAt)))throw Error('Invalid seat snapshot revision');
   if(input?.version!==3||input.movieId!=='247784'||!SEAT_DATES.includes(input.showDate)||JSON.stringify(input.scheduleCst)!==JSON.stringify(SCHEDULE_CST)||!Array.isArray(input.records)||!['startedAt','checkedAt','sourceCheckedAt','nextCheckAt'].every(k=>Number.isFinite(Date.parse(input[k])))||input.scheduleUpdatedAt!==undefined&&!Number.isFinite(Date.parse(input.scheduleUpdatedAt)))throw Error('Invalid seat feed');
   const image=imageFile(input.showDate);
   const records=input.records.map(publicRecord),keys=new Set();
   const window=seatWindow(input.showDate);
   if(records.some(r=>r.localDateTime.slice(0,19)<window.start||r.localDateTime.slice(0,19)>=window.end))throw Error('Seat record is outside its dated feed');
-  if(records.length&&records.every(r=>r.status==='unavailable'))throw Error('No readable maps; retaining the last completed published snapshot');
+  if(records.length&&records.every(r=>r.status==='unavailable')&&!records.every(r=>r.reason==='sold-out'&&r.soldOutFallback))throw Error('No readable maps; retaining the last completed published snapshot');
   for(const r of records){const key=`${r.theaterId}:${r.showId}`;if(keys.has(key))throw Error('Duplicate seat result');keys.add(key);}
   const summary={shows:records.length,uniqueMaps:input.summary.uniqueMaps,attempted:input.summary.attempted,rechecked:input.summary.rechecked??0,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,manualFallbacks:records.filter(r=>r.manualFallback).length,soldOutFallbacks:records.filter(r=>r.soldOutFallback).length,accessRestricted:input.summary.accessRestricted===true};
   if(![summary.uniqueMaps,summary.attempted,summary.rechecked].every(n=>Number.isSafeInteger(n)&&n>=0)||summary.attempted>summary.uniqueMaps||summary.uniqueMaps>records.length||summary.rechecked>summary.attempted)throw Error('Invalid attempt summary');
@@ -21,7 +22,7 @@ function snapshot(input){
   const recomputed=applySoldOutHistory({...input,records,boxofficeTheaters},seatHistory).records;
   if(records.some((r,i)=>r.soldOutFallback&&JSON.stringify(r.soldOutFallback)!==JSON.stringify(recomputed[i].soldOutFallback)))throw Error('Sold-out estimate must match verified history and current confirmation');
   if(input.report&&(input.report.version!==1||input.report.imageFile!==image||input.report.snapshotAt!==input.checkedAt||!boxofficeTheaters))throw Error('Report must match the completed snapshot');
-  return {version:3,movieId:'247784',showDate:input.showDate,scheduleCst:SCHEDULE_CST,...(input.scheduleUpdatedAt?{scheduleUpdatedAt:input.scheduleUpdatedAt}:{}),startedAt:input.startedAt,checkedAt:input.checkedAt,sourceCheckedAt:input.sourceCheckedAt,nextCheckAt:input.nextCheckAt,summary,records,seatHistory,...(boxofficeTheaters?{boxofficeTheaters}:{}),...(input.report?{report:{version:1,imageFile:image,snapshotAt:input.checkedAt}}:{})};
+  return {version:3,movieId:'247784',showDate:input.showDate,scheduleCst:SCHEDULE_CST,...(input.scheduleUpdatedAt?{scheduleUpdatedAt:input.scheduleUpdatedAt}:{}),...(input.revisedAt?{revisedAt:input.revisedAt}:{}),startedAt:input.startedAt,checkedAt:input.checkedAt,sourceCheckedAt:input.sourceCheckedAt,nextCheckAt:input.nextCheckAt,summary,records,seatHistory,...(boxofficeTheaters?{boxofficeTheaters}:{}),...(input.report?{report:{version:1,imageFile:image,snapshotAt:input.checkedAt}}:{})};
 }
 
 async function publishSeatFeed({github,context,core,filePath,assetPath}){

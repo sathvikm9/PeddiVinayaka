@@ -15,12 +15,15 @@ not a successful seat-map response or a derived ticket-price assumption.
 After the normal scan and bounded retry, only an unavailable result for that
 exact currently listed movie/date/theatre/show/time gets `manualFallback`.
 Readable maps (including explicitly inconsistent maps) always take priority.
+Source-backed automatic sold-out recovery also takes priority over this backup.
 No listing is resurrected and no other show or date inherits these figures.
 The failed source status/reason and attempt timestamp remain intact; the
 manual report timestamp is fixed, never renewed by a failed future scan.
 The website and report include these figures in totals and label the manual
 backup. They do not invent standard/wheelchair breakdowns or a source price.
-The no-readable-maps publication guard remains unchanged.
+An entirely failed source sweep still cannot replace a saved snapshot. The
+only all-unavailable exception is an inventory where every show has an
+explicit sold-out API confirmation plus validated automatic history.
 
 ## Sold-out and disabled performances
 
@@ -44,8 +47,21 @@ estimate times the prior verified uniform all-seat base price; absent or
 ambiguous prices remain unknown. This is not a fresh map or confirmed paid
 sales. The website/report label this estimate and retain both timestamps.
 Readable current maps always win. Generic errors, disabled listings alone,
-different hashes, missing listings and inconsistent historical maps cannot
-establish a sold-out estimate. An approved manual fallback takes priority.
+different hashes, missing listings and unexplained historical discrepancies
+cannot establish a sold-out estimate. The approved manual backup is only a
+last resort when automatic historical recovery is not possible.
+
+A historical discrepancy is eligible only when reported availability matches
+mapped availability and reported capacity equals mapped positions minus all
+explicit non-sale positions. The ledger records `capacityBasis`, original
+`mappedTotal` and `excludedMapPositions`; it uses the provider's sellable
+capacity, not an arbitrary corrected number. Regal Commerce Center is the
+regression case: 129 mapped positions minus one non-sale position equals 128
+provider seats; its uniform listed base price is $15.45. No theatre-specific
+capacity or gross is used by the automatic calculation. Other unexplained
+discrepancies still fail closed. Report-only corrections retain `checkedAt`
+and per-map timestamps, adding a separate `revisedAt` so browser caches can
+accept a corrected snapshot without pretending that seats were rescanned.
 
 Schedule: daily at 11 AM, 4 PM and 9 PM CST (17:00, 22:00 and 03:00 UTC in December).
 GitHub may delay scheduled jobs. The workflow disables itself after the Dec 23

@@ -78,7 +78,8 @@ function cleanSoldOutFallback(record){
   if(record.soldOutFallback===undefined)return undefined;
   const f=record.soldOutFallback;
   if(record.status!=='unavailable'||!f||f.source!=='soldout-prior-verified-map'||f.currency!=='USD'||!['seat-map','listing'].includes(f.confirmation)||![f.mapCheckedAt,f.confirmedAt].every(t=>typeof t==='string'&&Number.isFinite(Date.parse(t))&&Date.parse(t)<=Date.parse(record.checkedAt))||!integer(f.total)||!f.total||![f.booked,f.blocked].every(integer)||f.booked+f.blocked!==f.total||f.unitPriceCents!==null&&(!integer(f.unitPriceCents)||f.unitPriceCents>100000)||f.grossCents!==(f.unitPriceCents===null?null:f.booked*f.unitPriceCents))throw Error('Invalid sold-out fallback');
-  return {source:f.source,mapCheckedAt:f.mapCheckedAt,confirmedAt:f.confirmedAt,confirmation:f.confirmation,total:f.total,booked:f.booked,blocked:f.blocked,unitPriceCents:f.unitPriceCents,grossCents:f.grossCents,currency:'USD'};
+  if(f.capacityBasis!==undefined&&(f.capacityBasis!=='provider-excludes-non-sale'||!integer(f.excludedMapPositions)||!f.excludedMapPositions||f.blocked!==0||f.mappedTotal!==f.total+f.excludedMapPositions))throw Error('Invalid reconciled sold-out fallback');
+  return {source:f.source,mapCheckedAt:f.mapCheckedAt,confirmedAt:f.confirmedAt,confirmation:f.confirmation,total:f.total,booked:f.booked,blocked:f.blocked,unitPriceCents:f.unitPriceCents,grossCents:f.grossCents,currency:'USD',...(f.capacityBasis?{capacityBasis:f.capacityBasis,excludedMapPositions:f.excludedMapPositions,mappedTotal:f.mappedTotal}:{})};
 }
 
 module.exports={DATE,CATEGORIES,parseSeatCounts,publicRecord,areaPrice};

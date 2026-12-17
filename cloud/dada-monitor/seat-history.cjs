@@ -8,7 +8,9 @@ function cleanSeatHistory(entries=[],date,checkedAt){
   const seen=new Set(),window=seatWindow(date);
   return entries.map(e=>{
     if(!e||typeof e.theaterId!=='string'||!/^v2-[a-zA-Z0-9_-]+$/.test(e.hash)||typeof e.localDateTime!=='string'||e.localDateTime.slice(0,19)<window.start||e.localDateTime.slice(0,19)>=window.end||typeof e.mapCheckedAt!=='string'||!Number.isFinite(Date.parse(e.mapCheckedAt))||Date.parse(e.mapCheckedAt)>Date.parse(checkedAt)||![e.total,e.booked,e.available,e.blocked].every(integer)||!e.total||e.total!==e.booked+e.available+e.blocked||e.unitPriceCents!==null&&(!integer(e.unitPriceCents)||e.unitPriceCents>100000)||seen.has(key(e)))throw Error('Invalid verified seat history entry');
-    seen.add(key(e));return {theaterId:e.theaterId,hash:e.hash,localDateTime:e.localDateTime,mapCheckedAt:e.mapCheckedAt,total:e.total,booked:e.booked,available:e.available,blocked:e.blocked,unitPriceCents:e.unitPriceCents};
+    const reconciled=e.capacityBasis!==undefined;
+    if(reconciled&&(e.capacityBasis!=='provider-excludes-non-sale'||!integer(e.excludedMapPositions)||!e.excludedMapPositions||e.blocked!==0||e.mappedTotal!==e.total+e.excludedMapPositions))throw Error('Invalid reconciled seat capacity');
+    seen.add(key(e));return {theaterId:e.theaterId,hash:e.hash,localDateTime:e.localDateTime,mapCheckedAt:e.mapCheckedAt,total:e.total,booked:e.booked,available:e.available,blocked:e.blocked,unitPriceCents:e.unitPriceCents,...(reconciled?{capacityBasis:e.capacityBasis,excludedMapPositions:e.excludedMapPositions,mappedTotal:e.mappedTotal}:{})};
   });
 }
 function mergeSeatHistory(data,...previous){
@@ -18,10 +20,12 @@ function mergeSeatHistory(data,...previous){
     if(!source||source.showDate!==data.showDate||source.movieId!=='247784')continue;
     for(const e of cleanSeatHistory(source.seatHistory,data.showDate,source.checkedAt))add(e);
     for(const record of source.records||[]){
-      if(record.status!=='ok')continue;
+      if(!['ok','inconsistent'].includes(record.status))continue;
       let r;try{r=publicRecord(record);}catch{continue;}
       const groups=Object.values(r.groups),blocked=groups.reduce((n,g)=>n+g.blocked,0),booked=groups.reduce((n,g)=>n+g.reserved,0);
-      add({theaterId:r.theaterId,hash:r.hash,localDateTime:r.localDateTime,mapCheckedAt:r.checkedAt,total:r.total,booked,available:r.available,blocked,unitPriceCents:r.allSeatPricing?.unitPriceCents??null});
+      const reconciled=r.status==='inconsistent'&&blocked>0&&r.reportedTotal===r.mappedTotal-blocked&&r.reportedAvailable===r.available;
+      if(r.status!=='ok'&&!reconciled)continue;
+      add({theaterId:r.theaterId,hash:r.hash,localDateTime:r.localDateTime,mapCheckedAt:r.checkedAt,total:reconciled?r.reportedTotal:r.total,booked,available:r.available,blocked:reconciled?0:blocked,unitPriceCents:r.allSeatPricing?.unitPriceCents??null,...(reconciled?{capacityBasis:'provider-excludes-non-sale',excludedMapPositions:blocked,mappedTotal:r.mappedTotal}:{})});
     }
   }
   return cleanSeatHistory([...found.values()].sort((a,b)=>key(a).localeCompare(key(b))),data.showDate,data.checkedAt);
@@ -30,16 +34,17 @@ function applySoldOutHistory(data,history){
   const index=new Map(history.map(e=>[key(e),e]));
   return {...data,seatHistory:history,records:data.records.map(record=>{
     const {soldOutFallback,...r}=record,e=index.get(key(r));
-    if(r.status!=='unavailable'||r.manualFallback||!e)return r;
+    if(r.status!=='unavailable'||!e)return r;
     const listed=data.boxofficeTheaters?.find(t=>t.id===r.theaterId)?.shows.find(s=>s.id===r.showId&&s.localDateTime===r.localDateTime);
     if(!listed||r.reason!=='sold-out'&&listed.bookingStatus!=='soldout')return r;
     const booked=e.total-e.blocked;
-    return publicRecord({...r,soldOutFallback:{source:'soldout-prior-verified-map',mapCheckedAt:e.mapCheckedAt,confirmedAt:r.reason==='sold-out'?r.checkedAt:data.sourceCheckedAt,confirmation:r.reason==='sold-out'?'seat-map':'listing',total:e.total,booked,blocked:e.blocked,unitPriceCents:e.unitPriceCents,grossCents:e.unitPriceCents===null?null:booked*e.unitPriceCents,currency:'USD'}});
+    const {manualFallback,...automated}=r;
+    return publicRecord({...automated,soldOutFallback:{source:'soldout-prior-verified-map',mapCheckedAt:e.mapCheckedAt,confirmedAt:r.reason==='sold-out'?r.checkedAt:data.sourceCheckedAt,confirmation:r.reason==='sold-out'?'seat-map':'listing',total:e.total,booked,blocked:e.blocked,unitPriceCents:e.unitPriceCents,grossCents:e.unitPriceCents===null?null:booked*e.unitPriceCents,currency:'USD',...(e.capacityBasis?{capacityBasis:e.capacityBasis,excludedMapPositions:e.excludedMapPositions,mappedTotal:e.mappedTotal}:{})}});
   })};
 }
 async function withSeatHistory({data,previous,github,context,core}){
   let history=mergeSeatHistory(data,previous);
-  const needed=()=>{const known=new Set(history.map(key));return data.records.some(r=>r.status==='unavailable'&&!r.manualFallback&&!known.has(key(r))&&(r.reason==='sold-out'||data.boxofficeTheaters?.find(t=>t.id===r.theaterId)?.shows.some(s=>s.id===r.showId&&s.localDateTime===r.localDateTime&&s.bookingStatus==='soldout')));};
+  const needed=()=>{const known=new Set(history.map(key));return data.records.some(r=>r.status==='unavailable'&&!known.has(key(r))&&(r.reason==='sold-out'||data.boxofficeTheaters?.find(t=>t.id===r.theaterId)?.shows.some(s=>s.id===r.showId&&s.localDateTime===r.localDateTime&&s.bookingStatus==='soldout')));};
   // Migration/recovery is bounded and reads GitHub snapshots, not more source maps.
   if(needed()){
     try{

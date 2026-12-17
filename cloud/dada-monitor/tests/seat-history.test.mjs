@@ -54,3 +54,24 @@ test('410 PerformanceSoldOut is an explicit reason, not a generic error, and doe
   const out=await scanSeats(input,{minIntervalMs:0,retryDelayMs:0,fetchImpl:async()=>{calls++;return {ok:false,status:410,json:async()=>[{id:'PerformanceSoldOut'}]};}});
   assert.equal(calls,1);assert.equal(out.records[0].reason,'sold-out');assert.equal(out.records[0].groups,undefined);assert.equal(out.records[0].soldOutFallback,undefined);
 });
+test('a provider total excluding exactly the non-sale positions is a strictly reconciled automatic capacity, without manual values',()=>{
+  const previous=feed(),r=previous.records[0];r.status='inconsistent';r.total=r.unavailable=null;r.reportedTotal=98;
+  const d=fail(feed()),history=mergeSeatHistory(d,previous),e=history.find(e=>e.theaterId==='target');
+  assert.equal(e.total,98);assert.equal(e.blocked,0);assert.equal(e.excludedMapPositions,2);assert.equal(e.mappedTotal,100);
+  const out=applySoldOutHistory(d,history),f=out.records[0].soldOutFallback;
+  assert.equal(out.records[0].manualFallback,undefined);assert.equal(f.total,98);assert.equal(f.booked,98);assert.equal(f.grossCents,176400);assert.equal(f.capacityBasis,'provider-excludes-non-sale');
+  assert.equal(snapshot(out).records[0].soldOutFallback.excludedMapPositions,2);
+  const mismatch=structuredClone(previous);mismatch.records[0].reportedTotal=97;assert.equal(mergeSeatHistory(d,mismatch).some(e=>e.theaterId==='target'),false);
+  const availability=structuredClone(previous);availability.records[0].reportedAvailable=9;assert.equal(mergeSeatHistory(d,availability).some(e=>e.theaterId==='target'),false);
+});
+test('a source-backed soldout estimate replaces an optional manual backup; manual figures cannot create a history entry',()=>{
+  const d=fail(feed());d.records[0].manualFallback={source:'user-reported',total:999,booked:999,grossCents:1};
+  const history=mergeSeatHistory(d,feed());const r=applySoldOutHistory(d,history).records[0];assert.equal(r.manualFallback,undefined);assert.equal(r.soldOutFallback.booked,98);
+  const noHistory=applySoldOutHistory(d,[]).records[0];assert.equal(noHistory.soldOutFallback,undefined);assert.equal(mergeSeatHistory({...d,records:[d.records[0]]}).length,0);
+});
+test('an entirely sold-out inventory can publish only when every show has explicit confirmation and validated history',()=>{
+  const d=fail(feed());d.records=d.records.slice(0,1);d.boxofficeTheaters=d.boxofficeTheaters.slice(0,1);d.summary={uniqueMaps:1,attempted:1};
+  const out=applySoldOutHistory(d,mergeSeatHistory(d,feed()));assert.equal(snapshot(out).summary.soldOutFallbacks,1);
+  const unknown=structuredClone(d);assert.throws(()=>snapshot(unknown),/No readable/);
+  const generic=structuredClone(out);generic.records[0].reason='source-error';assert.throws(()=>snapshot(generic),/No readable/);
+});

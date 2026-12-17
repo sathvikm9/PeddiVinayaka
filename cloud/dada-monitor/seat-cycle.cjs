@@ -29,11 +29,12 @@ async function runSeatCycle({github,context,core,onlyDate='both',reportOnly=fals
       }
       const filePath=path.join(stateDir,seatFile(date)),assetPath=scheduleOnly?undefined:path.join(stateDir,imageFile(date));
       if(!scheduleOnly){
-        if(data.records.length&&data.records.every(r=>r.status==='unavailable'))snapshot(data);
+        if(data.records.length&&data.records.every(r=>r.status==='unavailable')&&!data.records.every(r=>r.reason==='sold-out'))snapshot(data);
         data=applyManualFallbacks(data);
         let previous=data;
         if(!reportOnly){try{previous=await read(seatFile(date));}catch(error){if(error.status!==404)throw error;}}
         data=await withSeatHistory({data,previous,github,context,core});
+        if(reportOnly)data.revisedAt=new Date(now()).toISOString();
       }
       data=snapshot(data);
       if(!scheduleOnly){render(data,assetPath);data.report={version:1,imageFile:imageFile(date),snapshotAt:data.checkedAt};}
