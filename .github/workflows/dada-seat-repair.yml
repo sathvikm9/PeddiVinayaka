@@ -1,0 +1,35 @@
+name: Repair one saved seat map and report
+on:
+  workflow_dispatch:
+    inputs:
+      show_date:
+        type: choice
+        options: ['2026-12-23', '2026-12-24']
+        required: true
+      theater_id:
+        type: string
+        required: true
+      local_time:
+        type: string
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: dada-dec23-seats
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: cloud/dada-monitor
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const i=context.payload.inputs;
+            await require('./cloud/dada-monitor/seat-repair.cjs').repairShow({github,context,core,date:i.show_date,theaterId:i.theater_id,localTime:i.local_time});
