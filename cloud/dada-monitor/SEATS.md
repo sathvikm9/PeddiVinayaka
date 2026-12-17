@@ -65,6 +65,25 @@ accept a corrected snapshot without pretending that seats were rescanned.
 
 ## Scope and future movies
 
+### Approved Frisco Square exclusion
+
+`seat-exclusions.cjs` applies only to the Dec 23, 7:20 PM Cinemark Frisco
+Square and XD performance, matched by theatre, preview hash and local time.
+The user confirmed A1-A16 are blocked/non-sale. The source reports 79 seats
+but includes 95 map positions, marking those 16 front-row positions as R.
+For this confirmed exception, omit the 16 positions entirely before counting
+and area-pricing. Capacity is 79, not 95; 57 available means 22 booked, not
+41. At $18.40 base price this saved snapshot's estimated gross is $404.80.
+
+Saved aggregate snapshots receive the same audited, idempotent correction
+only when the exact known capacity/category pattern matches. Fresh maps
+verify every approved seat ID, row, column, type and non-available status.
+Changed layouts or released seats fail closed for review. Unknown mixed-area
+prices remain unknown in aggregate-only corrections. Inflated historical
+capacity is discarded; sold-out recovery cannot reintroduce these 16 seats.
+Other shows/dates and other theatres' front rows are not excluded by a
+heuristic. This show-specific rule stays until removed or the show expires.
+
 There is no theatre or chain allowlist for automatic sold-out recovery.
 Every normal Dec 23 and Dec 24 seat cycle updates its own durable history,
 applies eligible recovery, then uses those records in the published website

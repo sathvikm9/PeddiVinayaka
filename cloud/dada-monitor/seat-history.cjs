@@ -1,5 +1,6 @@
 const {publicRecord}=require('./seat-counts.cjs');
 const {seatFile}=require('./seat-dates.cjs');
+const {historyAllowed}=require('./seat-exclusions.cjs');
 const key=r=>`${r.theaterId}:${r.hash}:${r.localDateTime}`;
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
 
@@ -15,6 +16,7 @@ function cleanSeatHistory(entries=[],date,checkedAt,movieId){
   if(movieId!==undefined&&!/^[1-9]\d*$/.test(movieId))throw Error('Invalid history movie');
   const seen=new Set(),window=historyWindow(date);
   return entries.map(e=>{
+    if(!historyAllowed(e,movieId))throw Error('History includes user-confirmed non-sale capacity');
     if(!e||typeof e.theaterId!=='string'||!/^v2-[a-zA-Z0-9_-]+$/.test(e.hash)||typeof e.localDateTime!=='string'||e.localDateTime.slice(0,19)<window.start||e.localDateTime.slice(0,19)>=window.end||typeof e.mapCheckedAt!=='string'||!Number.isFinite(Date.parse(e.mapCheckedAt))||Date.parse(e.mapCheckedAt)>Date.parse(checkedAt)||![e.total,e.booked,e.available,e.blocked].every(integer)||!e.total||e.total!==e.booked+e.available+e.blocked||e.unitPriceCents!==null&&(!integer(e.unitPriceCents)||e.unitPriceCents>100000)||seen.has(key(e)))throw Error('Invalid verified seat history entry');
     const reconciled=e.capacityBasis!==undefined;
     if(e.movieId!==undefined&&(!/^[1-9]\d*$/.test(e.movieId)||movieId!==undefined&&e.movieId!==movieId))throw Error('History belongs to a different movie');
@@ -25,10 +27,11 @@ function cleanSeatHistory(entries=[],date,checkedAt,movieId){
 function mergeSeatHistory(data,...previous){
   if(typeof data.movieId!=='string'||!/^[1-9]\d*$/.test(data.movieId))throw Error('Movie-scoped seat history required');
   const found=new Map();
-  const add=e=>{if(Date.parse(e.mapCheckedAt)>Date.parse(data.checkedAt))return;const old=found.get(key(e));if(!old||Date.parse(e.mapCheckedAt)>Date.parse(old.mapCheckedAt))found.set(key(e),e);};
+  const add=e=>{if(Date.parse(e.mapCheckedAt)>Date.parse(data.checkedAt))return;const old=found.get(key(e));if(!old||Date.parse(e.mapCheckedAt)>=Date.parse(old.mapCheckedAt))found.set(key(e),e);};
   for(const source of [...previous,data]){
     if(!source||source.showDate!==data.showDate||source.movieId!==data.movieId)continue;
-    for(const e of cleanSeatHistory(source.seatHistory,data.showDate,source.checkedAt,data.movieId))add(e);
+    const retained=source.seatHistory?.filter(e=>historyAllowed(e,data.movieId));
+    for(const e of cleanSeatHistory(retained,data.showDate,source.checkedAt,data.movieId))add(e);
     for(const record of source.records||[]){
       if(!['ok','inconsistent'].includes(record.status))continue;
       let r;try{r=publicRecord(record);}catch{continue;}

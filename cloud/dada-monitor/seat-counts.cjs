@@ -1,5 +1,6 @@
 const DATE='2026-12-23';
 const {cleanManualFallback}=require('./manual-seat-fallbacks.cjs');
+const {prepareSeatMap,cleanExclusion,applyRecordExclusion}=require('./seat-exclusions.cjs');
 const CATEGORIES=['standard','wheelchair','companion','other'];
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
 const AVAILABLE=['A','H'],RESERVED=['R'],BLOCKED=['O','X'];
@@ -33,9 +34,10 @@ function category(type){
   return ['standard','recliner','loveseat','loveseatleft','loveseatright','d-box'].includes(value)?'standard':'other';
 }
 
-function parseSeatCounts(raw,theaterId){
+function parseSeatCounts(raw,theaterId,identity){
   if(!raw||String(raw.tmsId).toLowerCase()!==theaterId.toLowerCase()||!Array.isArray(raw.seats)||!raw.seats.length)throw Error('Seat-map identity or inventory missing');
   if(!integer(raw.totalSeatCount)||!raw.totalSeatCount||!integer(raw.totalAvailableSeatCount)||raw.totalAvailableSeatCount>raw.totalSeatCount)throw Error('Invalid provider totals');
+  const prepared=prepareSeatMap(raw,{...identity,theaterId});raw=prepared.raw;
   const groups=Object.fromEntries(CATEGORIES.map(k=>[k,{total:0,available:0,unavailable:0,reserved:0,blocked:0}])),positions=new Set();
   for(const seat of raw.seats){
     if(!seat||![...AVAILABLE,...RESERVED,...BLOCKED].includes(seat.status)||!integer(seat.row)||!integer(seat.column)||typeof seat.type!=='string')throw Error('Unknown seat status or geometry');
@@ -48,12 +50,14 @@ function parseSeatCounts(raw,theaterId){
   const total=raw.seats.length,available=Object.values(groups).reduce((n,g)=>n+g.available,0);
   const consistent=total===raw.totalSeatCount&&available===raw.totalAvailableSeatCount;
   return {status:consistent?'ok':'inconsistent',groups,total:consistent?total:null,available,unavailable:consistent?total-available:null,
-    mappedTotal:total,reportedTotal:raw.totalSeatCount,reportedAvailable:raw.totalAvailableSeatCount,pricing:seatPricing(raw),allSeatPricing:seatPricing(raw,true)};
+    mappedTotal:total,reportedTotal:raw.totalSeatCount,reportedAvailable:raw.totalAvailableSeatCount,pricing:seatPricing(raw),allSeatPricing:seatPricing(raw,true),...(prepared.nonSaleExclusion?{nonSaleExclusion:prepared.nonSaleExclusion}:{})};
 }
 
 function publicRecord(input){
+  input=applyRecordExclusion(input);
   if(!input||typeof input.theaterId!=='string'||typeof input.showId!=='string'||(!/^v2-[a-zA-Z0-9_-]+$/.test(input.hash)&&!(input.hash===null&&input.status==='unavailable'))||!Number.isFinite(Date.parse(input.checkedAt))||typeof input.localDateTime!=='string')throw Error('Invalid seat record');
-  const base={theaterId:input.theaterId,showId:input.showId,localDateTime:input.localDateTime,hash:input.hash,checkedAt:input.checkedAt,status:input.status};
+  const exclusion=cleanExclusion(input);
+  const base={theaterId:input.theaterId,showId:input.showId,localDateTime:input.localDateTime,hash:input.hash,checkedAt:input.checkedAt,status:input.status,...(exclusion?{nonSaleExclusion:exclusion}:{})};
   const manualFallback=cleanManualFallback(input);
   const soldOutFallback=cleanSoldOutFallback(input);
   if(manualFallback&&soldOutFallback)throw Error('Conflicting seat fallbacks');

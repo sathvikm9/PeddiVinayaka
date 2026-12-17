@@ -45,7 +45,7 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
           onInvalidMap({theaterId:job.theaterId,validation:`HTTP ${response.status}`,reason});return {status:'unavailable',reason};
         }
         let body;try{body=await response.json();}catch{return {status:'unavailable',reason:'invalid-map'};}
-        try{return parseSeatCounts(body,job.theaterId);}catch(error){
+        try{return parseSeatCounts(body,job.theaterId,{...job,movieId:'247784'});}catch(error){
           const counter=key=>Array.isArray(body?.seats)?body.seats.reduce((out,s)=>{const value=String(s?.[key]).slice(0,40);out[value]=(out[value]||0)+1;return out;},{}):{};
           onInvalidMap({theaterId:job.theaterId,validation:error.message,reportedTotal:body?.totalSeatCount,reportedAvailable:body?.totalAvailableSeatCount,mappedTotal:Array.isArray(body?.seats)?body.seats.length:null,statuses:counter('status'),types:counter('type')});
           return {status:'unavailable',reason:'invalid-map'};
