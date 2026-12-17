@@ -17,7 +17,7 @@ function showDateLine(date){
   const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'long',day:'numeric'}).formatToParts(new Date(date+'T12:00:00Z')).map(x=>[x.type,x.value]));
   return `${date==='2026-12-23'?'Premiers - ':''}${p.month} ${ordinal(Number(p.day))} shows`;
 }
-const blank=()=>({locations:0,shows:0,known:0,priced:0,booked:0,capacity:0,grossCents:0,manual:0});
+const blank=()=>({locations:0,shows:0,known:0,priced:0,booked:0,capacity:0,grossCents:0,manual:0,soldOut:0});
 const chainOrder=['Regal','Cinemark','AMC','Independent/Others'];
 function chain(t){
   const code=typeof t.chainCode==='string'?t.chainCode.trim().toUpperCase():'';
@@ -39,7 +39,8 @@ function boxofficeData(data){
     for(const s of t.shows){
       const r=index.get(`${t.id}:${s.id}`);
       if(r.status==='unavailable'){
-        if(r.manualFallback){const f=r.manualFallback;x.known++;x.priced++;x.manual++;x.booked+=f.booked;x.capacity+=f.total;x.grossCents+=f.grossCents;}
+        const f=r.manualFallback||r.soldOutFallback;
+        if(f){x.known++;x[r.manualFallback?'manual':'soldOut']++;x.booked+=f.booked;x.capacity+=f.total;if(f.grossCents!==null){x.priced++;x.grossCents+=f.grossCents;}}
         continue;
       }
       x.known++;
@@ -57,7 +58,8 @@ function reportSvg(data){
   const d=boxofficeData(data),W=2400,p=80,left=940,right=1220,rx=1100,bodyY=588,stateRow=44,rankRow=62,chainRow=64;
   const ranked=d.ranked.slice(0,d.states.length<22?15:20),stateBottom=bodyY+d.states.length*stateRow,rankBottom=bodyY+ranked.length*rankRow;
   const chainLeft=d.states.length<22,cx=chainLeft?p:rx,cw=chainLeft?left:right,cy=(chainLeft?stateBottom+62:rankBottom)+80,chainBody=cy+80;
-  const H=Math.max(stateBottom+62,rankBottom,chainBody+d.chains.length*chainRow+62)+80+(d.totals.manual?90:0),out=[];
+  const baseH=Math.max(stateBottom+62,rankBottom,chainBody+d.chains.length*chainRow+62)+80;
+  const H=baseH+(d.totals.manual?90:0)+(d.totals.soldOut?70:0),out=[];
   const ink='#101114',muted='#292d33',red='#ad1f2d',rule='#c9cfd6',pale='#f6f7f9';
   const text=(x,y,t,size=26,color=ink,anchor='start',font='IBM Plex Sans',weight=500)=>out.push(`<text x="${x}" y="${y}" font-family="${font}" font-size="${size}" font-weight="${weight}" fill="${color}" text-anchor="${anchor}">${escape(t)}</text>`);
   const rect=(x,y,w,h,fill,round=0)=>out.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${round}" fill="${fill}"/>`);
@@ -99,9 +101,10 @@ function reportSvg(data){
   });
   totalRow(cx,chainBody+d.chains.length*chainRow,cw,chainCols,'TOTAL',d.totals);
   if(d.totals.manual){
-    text(p,H-68,'Manual fallback: Regal Commerce Center, Dec 23, 5 PM | 128 booked / 128 seats | $1,977.60 gross',25,muted);
-    text(p,H-32,`User reported ${reportTime(data.records.find(r=>r.manualFallback).manualFallback.reportedAt)}; automated map unavailable.`,23,muted);
+    text(p,baseH+22,'Manual fallback: Regal Commerce Center, Dec 23, 5 PM | 128 booked / 128 seats | $1,977.60 gross',25,muted);
+    text(p,baseH+58,`User reported ${reportTime(data.records.find(r=>r.manualFallback).manualFallback.reportedAt)}; automated map unavailable.`,23,muted);
   }
+  if(d.totals.soldOut)text(p,H-32,`${d.totals.soldOut} sold-out show(s): booked/gross estimates use prior verified sellable capacity and base prices, not confirmed sales.`,23,muted);
   out.push('</svg>');return out.join('');
 }
 function renderReport(data,file){

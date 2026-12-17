@@ -41,7 +41,7 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
         if(!response.ok){
           if(attempt===0&&[408,500,502,503,504].includes(response.status)&&!restricted){await pause(1000);continue;}
           let reason='source-error';
-          try{const errors=await response.json();if(Array.isArray(errors)){if(errors.some(e=>e.id==='GeneralAdmissionShowtimeError'))reason='general-admission';else if(errors.some(e=>e.id==='GeometryNotFound'))reason='missing-geometry';}}catch{}
+          try{const errors=await response.json();if(Array.isArray(errors)){if(errors.some(e=>e.id==='PerformanceSoldOut'))reason='sold-out';else if(errors.some(e=>e.id==='GeneralAdmissionShowtimeError'))reason='general-admission';else if(errors.some(e=>e.id==='GeometryNotFound'))reason='missing-geometry';}}catch{}
           onInvalidMap({theaterId:job.theaterId,validation:`HTTP ${response.status}`,reason});return {status:'unavailable',reason};
         }
         let body;try{body=await response.json();}catch{return {status:'unavailable',reason:'invalid-map'};}
@@ -60,7 +60,7 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
     }
   }
   await Promise.all([worker(),worker()]);
-  const failed=queue.filter(([key])=>{const r=results.get(key);return r?.status==='unavailable'||r?.allSeatPricing?.estimatedGrossCents===null;});
+  const failed=queue.filter(([key])=>{const r=results.get(key);return r?.status==='unavailable'&&r.reason!=='sold-out'||r?.allSeatPricing?.estimatedGrossCents===null;});
   if(failed.length&&!restricted&&deadline-now()>retryDelayMs+20000){
     await pause(retryDelayMs);
     for(const [key,job] of failed){

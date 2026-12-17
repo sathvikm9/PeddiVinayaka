@@ -22,6 +22,31 @@ The website and report include these figures in totals and label the manual
 backup. They do not invent standard/wheelchair breakdowns or a source price.
 The no-readable-maps publication guard remains unchanged.
 
+## Sold-out and disabled performances
+
+Showtime discovery retains explicit `available`, `soldout` and `disabled`
+performances; expired, unknown-type and other-movie entries remain excluded.
+`bookingStatus` distinguishes sold-out/disabled entries from bookable ones.
+Same-clock performances are separate when their IDs/hashes differ.
+
+Fandango can return HTTP 410 `PerformanceSoldOut` instead of a map. This is
+an explicit `sold-out` reason, not a generic error and not worth repeatedly
+retrying. A compact `seatHistory` ledger retains the last consistent verified
+capacity, booked/available/non-sale counts, uniform adult/base price and map
+timestamp for each exact theatre/hash/local-time identity. It survives later
+failed scans. Migration may read at most ten saved GitHub seat-feed commits
+to recover a missing prior map; it does not increase source request volume.
+
+When the current listing or map API explicitly confirms sold out and a map
+fails, `soldOutFallback` estimates booked = verified total minus non-sale
+positions. Occupancy retains full verified capacity. Gross uses that booked
+estimate times the prior verified uniform all-seat base price; absent or
+ambiguous prices remain unknown. This is not a fresh map or confirmed paid
+sales. The website/report label this estimate and retain both timestamps.
+Readable current maps always win. Generic errors, disabled listings alone,
+different hashes, missing listings and inconsistent historical maps cannot
+establish a sold-out estimate. An approved manual fallback takes priority.
+
 Schedule: daily at 11 AM, 4 PM and 9 PM CST (17:00, 22:00 and 03:00 UTC in December).
 GitHub may delay scheduled jobs. The workflow disables itself after the Dec 23
 late-night window on December 24 at 14:00 UTC. It needs no running laptop.

@@ -55,7 +55,9 @@ function publicRecord(input){
   if(!input||typeof input.theaterId!=='string'||typeof input.showId!=='string'||(!/^v2-[a-zA-Z0-9_-]+$/.test(input.hash)&&!(input.hash===null&&input.status==='unavailable'))||!Number.isFinite(Date.parse(input.checkedAt))||typeof input.localDateTime!=='string')throw Error('Invalid seat record');
   const base={theaterId:input.theaterId,showId:input.showId,localDateTime:input.localDateTime,hash:input.hash,checkedAt:input.checkedAt,status:input.status};
   const manualFallback=cleanManualFallback(input);
-  if(input.status==='unavailable')return {...base,reason:['access-restricted','source-error','invalid-map','not-checked','general-admission','missing-geometry'].includes(input.reason)?input.reason:'source-error',...(manualFallback?{manualFallback}:{})};
+  const soldOutFallback=cleanSoldOutFallback(input);
+  if(manualFallback&&soldOutFallback)throw Error('Conflicting seat fallbacks');
+  if(input.status==='unavailable')return {...base,reason:['access-restricted','source-error','invalid-map','not-checked','general-admission','missing-geometry','sold-out'].includes(input.reason)?input.reason:'source-error',...(manualFallback?{manualFallback}:{}),...(soldOutFallback?{soldOutFallback}:{})};
   if(!['ok','inconsistent'].includes(input.status)||!integer(input.available)||!integer(input.mappedTotal)||!input.mappedTotal||!integer(input.reportedTotal)||!input.reportedTotal||!integer(input.reportedAvailable)||input.reportedAvailable>input.reportedTotal)throw Error('Invalid seat summary');
   const groups={};
   for(const key of CATEGORIES){const g=input.groups?.[key];if(!g||![g.total,g.available,g.unavailable,g.reserved,g.blocked].every(integer)||g.total!==g.available+g.unavailable||g.unavailable!==g.reserved+g.blocked)throw Error('Invalid seat category');groups[key]={total:g.total,available:g.available,unavailable:g.unavailable,reserved:g.reserved,blocked:g.blocked};}
@@ -70,6 +72,13 @@ function publicRecord(input){
   const pricing=cleanPricing(input.pricing,groups.standard.reserved);
   const allSeatPricing=input.allSeatPricing?cleanPricing(input.allSeatPricing,Object.values(groups).reduce((n,g)=>n+g.reserved,0)):undefined;
   return {...base,groups,total:input.status==='ok'?total:null,available,unavailable:input.status==='ok'?total-available:null,mappedTotal:total,reportedTotal:input.reportedTotal,reportedAvailable:input.reportedAvailable,pricing,...(allSeatPricing?{allSeatPricing}:{})};
+}
+
+function cleanSoldOutFallback(record){
+  if(record.soldOutFallback===undefined)return undefined;
+  const f=record.soldOutFallback;
+  if(record.status!=='unavailable'||!f||f.source!=='soldout-prior-verified-map'||f.currency!=='USD'||!['seat-map','listing'].includes(f.confirmation)||![f.mapCheckedAt,f.confirmedAt].every(t=>typeof t==='string'&&Number.isFinite(Date.parse(t))&&Date.parse(t)<=Date.parse(record.checkedAt))||!integer(f.total)||!f.total||![f.booked,f.blocked].every(integer)||f.booked+f.blocked!==f.total||f.unitPriceCents!==null&&(!integer(f.unitPriceCents)||f.unitPriceCents>100000)||f.grossCents!==(f.unitPriceCents===null?null:f.booked*f.unitPriceCents))throw Error('Invalid sold-out fallback');
+  return {source:f.source,mapCheckedAt:f.mapCheckedAt,confirmedAt:f.confirmedAt,confirmation:f.confirmation,total:f.total,booked:f.booked,blocked:f.blocked,unitPriceCents:f.unitPriceCents,grossCents:f.grossCents,currency:'USD'};
 }
 
 module.exports={DATE,CATEGORIES,parseSeatCounts,publicRecord,areaPrice};

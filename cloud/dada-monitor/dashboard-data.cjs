@@ -37,7 +37,8 @@ function snapshot(state) {
     isNew:newIds.has(t.id),
     shows:t.bookings.filter(s=>isShowForBusinessDate(s.localDateTime,businessDate)).map(s=>({
       id:s.id,localDateTime:s.localDateTime,businessDate,overnight:s.localDateTime.slice(0,10)!==businessDate,
-      isNew:newShows.has(`${t.id}:${s.id}`),bookingUrl:bookingUrl(s,t.id,businessDate)
+      isNew:newShows.has(`${t.id}:${s.id}`),bookingUrl:bookingUrl(s,t.id,businessDate),
+      ...(['soldout','disabled'].includes(s.bookingStatus)?{bookingStatus:s.bookingStatus}:{})
     }))
   })).filter(t=>t.shows.length);
   const current=new Map(theaters.map(t=>[t.id,t]));
@@ -52,7 +53,8 @@ function snapshot(state) {
       key,theaterId:entry.theaterId,theaterName:entry.theaterName.trim(),city:entry.city,state:entry.state,
       chainCode:sanitizedChainCode(entry.chainCode),id:show.id,localDateTime:show.localDateTime,businessDate,
       overnight:show.localDateTime.slice(0,10)!==businessDate,firstSeenAt:entry.firstSeenAt,lastSeenAt:entry.lastSeenAt,
-      isListed:!!listed,bookingUrl:listed?.bookingUrl
+      isListed:!!listed,bookingUrl:listed?.bookingUrl,
+      ...(listed?.bookingStatus?{bookingStatus:listed.bookingStatus}:{})
     };
   }).filter(show=>isShowForBusinessDate(show.localDateTime,businessDate));
   return {

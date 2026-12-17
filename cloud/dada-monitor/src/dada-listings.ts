@@ -6,6 +6,7 @@ export interface Booking {
   localDateTime: string;
   url: string;
   format: string;
+  bookingStatus?: 'soldout'|'disabled';
 }
 
 export interface TheaterListing {
@@ -20,7 +21,7 @@ export interface TheaterListing {
   bookings: Booking[];
 }
 
-// Only positive booking evidence counts; a movie title or a calendar date does not.
+// Retain explicit performances, including sold-out or temporarily disabled ones.
 export function parseListings(response: any): TheaterListing[] {
   if (response.error) throw new Error(`Listing error: ${String(response.error)}`);
   const group = response.theaterShowtimes;
@@ -36,14 +37,15 @@ export function parseListings(response: any): TheaterListing[] {
         if (String(amenities.movieID ?? amenities.movieVariantId) !== "247784") continue;
         for (const show of amenities.showtimes ?? []) {
           const url = show.ticketingJumpPageURL;
-          if (show.type !== "available" || show.expired || show.isSoldOut ||
+          if (!["available","soldout","disabled"].includes(show.type) || show.expired ||
               !show.dateLocal || !url) continue;
           const parsed = new URL(url, "https://www.fandango.com");
           if (parsed.hostname !== "tickets.fandango.com" || parsed.searchParams.get("mid") !== "247784") continue;
           const id=String(show.id ?? show.showtimeHashCode ?? parsed.searchParams.get('showtimehashcode') ?? `time:${show.dateLocal}:${variant.filmFormatHeader??'Standard'}`);
           bookings.set(id, {
             id, localDateTime: show.dateLocal,
-            url: parsed.href, format: variant.filmFormatHeader ?? "Standard"
+            url: parsed.href, format: variant.filmFormatHeader ?? "Standard",
+            ...(show.isSoldOut||show.type==='soldout'?{bookingStatus:'soldout' as const}:show.type==='disabled'?{bookingStatus:'disabled' as const}:{})
           });
         }
       }
