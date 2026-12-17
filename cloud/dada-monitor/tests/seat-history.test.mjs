@@ -75,3 +75,14 @@ test('an entirely sold-out inventory can publish only when every show has explic
   const unknown=structuredClone(d);assert.throws(()=>snapshot(unknown),/No readable/);
   const generic=structuredClone(out);generic.records[0].reason='source-error';assert.throws(()=>snapshot(generic),/No readable/);
 });
+test('the recovery core supports future movies/dates without borrowing another movie or date history',async()=>{
+  const future=source=>{const d=structuredClone(source);d.movieId='999999';d.showDate='2027-02-03';for(const r of d.records)r.localDateTime=r.localDateTime.replace(date,d.showDate);for(const t of d.boxofficeTheaters)for(const s of t.shows)s.localDateTime=s.localDateTime.replace(date,d.showDate);return d;};
+  const current=future(fail(feed())),previous=future(feed());
+  const h=mergeSeatHistory(current,previous);assert.equal(h[0].movieId,'999999');assert.equal(applySoldOutHistory(current,h).records[0].soldOutFallback.booked,98);
+  assert.equal(mergeSeatHistory(current,feed()).some(e=>e.theaterId==='target'),false);
+  const other=structuredClone(previous);other.movieId='888888';assert.equal(mergeSeatHistory(current,other).some(e=>e.theaterId==='target'),false);
+  assert.throws(()=>applySoldOutHistory({...current,movieId:'888888'},h),/different movie/);
+  const saved=structuredClone(previous);saved.seatHistory=h.map(e=>({...e,movieId:'888888'}));assert.throws(()=>mergeSeatHistory(current,saved),/different movie/);
+  let reads=0;const file='seats-999999-2027-02-03.json',github={rest:{repos:{listCommits:async args=>{assert.equal(args.path,file);return {data:[{sha:'old'}]};},getContent:async args=>{reads++;assert.equal(args.path,file);return {data:{content:Buffer.from(JSON.stringify(previous)).toString('base64')}};}}}};
+  const result=await withSeatHistory({data:current,previous:current,github,context:{repo:{}},core:{warning(){}},historyFile:file});assert.equal(reads,1);assert.equal(result.records[0].soldOutFallback.booked,98);
+});

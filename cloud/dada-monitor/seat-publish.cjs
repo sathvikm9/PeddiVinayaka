@@ -18,7 +18,7 @@ function snapshot(input){
   const summary={shows:records.length,uniqueMaps:input.summary.uniqueMaps,attempted:input.summary.attempted,rechecked:input.summary.rechecked??0,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,manualFallbacks:records.filter(r=>r.manualFallback).length,soldOutFallbacks:records.filter(r=>r.soldOutFallback).length,accessRestricted:input.summary.accessRestricted===true};
   if(![summary.uniqueMaps,summary.attempted,summary.rechecked].every(n=>Number.isSafeInteger(n)&&n>=0)||summary.attempted>summary.uniqueMaps||summary.uniqueMaps>records.length||summary.rechecked>summary.attempted)throw Error('Invalid attempt summary');
   const boxofficeTheaters=input.boxofficeTheaters?snapshotTheaters({theaters:input.boxofficeTheaters},records):undefined;
-  const seatHistory=cleanSeatHistory(input.seatHistory,input.showDate,input.checkedAt);
+  const seatHistory=cleanSeatHistory(input.seatHistory,input.showDate,input.checkedAt,input.movieId);
   const recomputed=applySoldOutHistory({...input,records,boxofficeTheaters},seatHistory).records;
   if(records.some((r,i)=>r.soldOutFallback&&JSON.stringify(r.soldOutFallback)!==JSON.stringify(recomputed[i].soldOutFallback)))throw Error('Sold-out estimate must match verified history and current confirmation');
   if(input.report&&(input.report.version!==1||input.report.imageFile!==image||input.report.snapshotAt!==input.checkedAt||!boxofficeTheaters))throw Error('Report must match the completed snapshot');

@@ -63,6 +63,31 @@ discrepancies still fail closed. Report-only corrections retain `checkedAt`
 and per-map timestamps, adding a separate `revisedAt` so browser caches can
 accept a corrected snapshot without pretending that seats were rescanned.
 
+## Scope and future movies
+
+There is no theatre or chain allowlist for automatic sold-out recovery.
+Every normal Dec 23 and Dec 24 seat cycle updates its own durable history,
+applies eligible recovery, then uses those records in the published website
+and every report aggregate (show, theatre, state, chain and overall). The same
+path runs again on subsequent scans; no manual re-addition is needed.
+
+The reusable functions in `seat-history.cjs` match `data.movieId` rather than
+a fixed Dada ID, support valid future business dates and stamp history entries
+with the movie ID. Different movie/date histories cannot supply a recovery.
+Legacy entries inherit only their validated parent feed's movie identity.
+For a future movie, configure discovery/checking with that movie's Fandango
+ID and dates, preserve exact theatre/hash/local-time identities and prices,
+and call `withSeatHistory({data, previous, github, context, core, historyFile})`
+using that movie/date's separate JSON filename. Persist the returned
+`seatHistory`, render totals from the returned records and publish both
+atomically. The Dada-specific publisher, scheduler, booking URL checks and
+dashboard still need to be configured for the new movie; this change does
+not silently start monitoring any unrequested movie.
+
+A sold-out status without reliable capacity remains unknown. Missing or
+ambiguous historical prices remain unknown gross, never a guessed zero.
+Readable current maps always take precedence, including reopened shows.
+
 Schedule: daily at 11 AM, 4 PM and 9 PM CST (17:00, 22:00 and 03:00 UTC in December).
 GitHub may delay scheduled jobs. The workflow disables itself after the Dec 23
 late-night window on December 24 at 14:00 UTC. It needs no running laptop.
