@@ -3,6 +3,7 @@ const fs=require('node:fs');
 const {SCHEDULE_CST,nextSeatCheck}=require('./seat-schedule.cjs');
 const {snapshotTheaters}=require('./seat-inventory.cjs');
 const {SEAT_DATES,seatWindow}=require('./seat-dates.cjs');
+const {applyManualFallbacks}=require('./manual-seat-fallbacks.cjs');
 
 function jobsFrom(input){
   if(input?.version!==1||!SEAT_DATES.includes(input.showDate)||!Array.isArray(input.theaters)||!Number.isFinite(Date.parse(input.checkedAt))||input.coverage?.complete!==true||input.coverage?.method!=='geographic-zip-sweep')throw Error('Complete current supported-date inventory required');
@@ -71,8 +72,8 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
   const records=jobs.map(job=>publicRecord({...job,...(job.hash?results.get(`${job.theaterId}:${job.hash}`):{status:'unavailable',reason:'not-checked',checkedAt:new Date(now()).toISOString()})}));
   const checkedAt=new Date(now()).toISOString();
   const nextCheckAt=nextSeatCheck(now());
-  return {version:3,movieId:'247784',showDate:input.showDate,startedAt,checkedAt,sourceCheckedAt:input.checkedAt,nextCheckAt,scheduleCst:SCHEDULE_CST,
-    summary:{shows:records.length,uniqueMaps:unique.size,attempted,rechecked,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:restricted},records,boxofficeTheaters:snapshotTheaters(input,records)};
+  return applyManualFallbacks({version:3,movieId:'247784',showDate:input.showDate,startedAt,checkedAt,sourceCheckedAt:input.checkedAt,nextCheckAt,scheduleCst:SCHEDULE_CST,
+    summary:{shows:records.length,uniqueMaps:unique.size,attempted,rechecked,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:restricted},records,boxofficeTheaters:snapshotTheaters(input,records)});
 }
 
 if(require.main===module){

@@ -5,6 +5,7 @@ const {attachSavedInventory}=require('./seat-inventory.cjs');
 const {snapshot,publishSeatFeed}=require('./seat-publish.cjs');
 const {renderReport}=require('./boxoffice-report.cjs');
 const {SCHEDULE_CST,nextSeatCheck}=require('./seat-schedule.cjs');
+const {applyManualFallbacks}=require('./manual-seat-fallbacks.cjs');
 async function runSeatCycle({github,context,core,onlyDate='both',reportOnly=false,scheduleOnly=false,scan=scanSeats,render=renderReport,publish=publishSeatFeed,now=Date.now,stateDir=path.join(__dirname,'state')}){
   if(onlyDate!=='both'&&!SEAT_DATES.includes(onlyDate))throw Error('Invalid requested seat date');
   fs.mkdirSync(stateDir,{recursive:true});const reports=[],failures=[];
@@ -26,6 +27,7 @@ async function runSeatCycle({github,context,core,onlyDate='both',reportOnly=fals
         core.info(JSON.stringify({showDate:date,checkedAt:data.checkedAt,summary:data.summary,validationFailures:diagnostics}));
       }
       const filePath=path.join(stateDir,seatFile(date)),assetPath=scheduleOnly?undefined:path.join(stateDir,imageFile(date));
+      if(!scheduleOnly)data=applyManualFallbacks(data);
       data=snapshot(data);
       if(!scheduleOnly){render(data,assetPath);data.report={version:1,imageFile:imageFile(date),snapshotAt:data.checkedAt};}
       fs.writeFileSync(filePath,JSON.stringify(data));

@@ -1,4 +1,5 @@
 const DATE='2026-12-23';
+const {cleanManualFallback}=require('./manual-seat-fallbacks.cjs');
 const CATEGORIES=['standard','wheelchair','companion','other'];
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
 const AVAILABLE=['A','H'],RESERVED=['R'],BLOCKED=['O','X'];
@@ -53,7 +54,8 @@ function parseSeatCounts(raw,theaterId){
 function publicRecord(input){
   if(!input||typeof input.theaterId!=='string'||typeof input.showId!=='string'||(!/^v2-[a-zA-Z0-9_-]+$/.test(input.hash)&&!(input.hash===null&&input.status==='unavailable'))||!Number.isFinite(Date.parse(input.checkedAt))||typeof input.localDateTime!=='string')throw Error('Invalid seat record');
   const base={theaterId:input.theaterId,showId:input.showId,localDateTime:input.localDateTime,hash:input.hash,checkedAt:input.checkedAt,status:input.status};
-  if(input.status==='unavailable')return {...base,reason:['access-restricted','source-error','invalid-map','not-checked','general-admission','missing-geometry'].includes(input.reason)?input.reason:'source-error'};
+  const manualFallback=cleanManualFallback(input);
+  if(input.status==='unavailable')return {...base,reason:['access-restricted','source-error','invalid-map','not-checked','general-admission','missing-geometry'].includes(input.reason)?input.reason:'source-error',...(manualFallback?{manualFallback}:{})};
   if(!['ok','inconsistent'].includes(input.status)||!integer(input.available)||!integer(input.mappedTotal)||!input.mappedTotal||!integer(input.reportedTotal)||!input.reportedTotal||!integer(input.reportedAvailable)||input.reportedAvailable>input.reportedTotal)throw Error('Invalid seat summary');
   const groups={};
   for(const key of CATEGORIES){const g=input.groups?.[key];if(!g||![g.total,g.available,g.unavailable,g.reserved,g.blocked].every(integer)||g.total!==g.available+g.unavailable||g.unavailable!==g.reserved+g.blocked)throw Error('Invalid seat category');groups[key]={total:g.total,available:g.available,unavailable:g.unavailable,reserved:g.reserved,blocked:g.blocked};}

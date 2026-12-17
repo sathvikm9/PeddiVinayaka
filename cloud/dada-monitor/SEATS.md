@@ -6,6 +6,22 @@ showtime discovery. It reads the current complete `dada.json` inventory from
 It does not enter checkout, select seats, make holds, send email, or purchase.
 No source cookies, credentials or SVGs are published.
 
+## Explicit manual backup
+
+`manual-seat-fallbacks.cjs` stores the user's sold-out confirmation for Regal
+Commerce Center (`aamac`), show `574717699`, December 23 at 5 PM EST:
+128 booked / 128 seats, USD $1,977.60 gross. This is user-reported data,
+not a successful seat-map response or a derived ticket-price assumption.
+After the normal scan and bounded retry, only an unavailable result for that
+exact currently listed movie/date/theatre/show/time gets `manualFallback`.
+Readable maps (including explicitly inconsistent maps) always take priority.
+No listing is resurrected and no other show or date inherits these figures.
+The failed source status/reason and attempt timestamp remain intact; the
+manual report timestamp is fixed, never renewed by a failed future scan.
+The website and report include these figures in totals and label the manual
+backup. They do not invent standard/wheelchair breakdowns or a source price.
+The no-readable-maps publication guard remains unchanged.
+
 Schedule: daily at 11 AM, 4 PM and 9 PM CST (17:00, 22:00 and 03:00 UTC in December).
 GitHub may delay scheduled jobs. The workflow disables itself after the Dec 23
 late-night window on December 24 at 14:00 UTC. It needs no running laptop.
