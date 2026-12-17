@@ -27,7 +27,7 @@ test('other dates, hashes and theatres are not adjusted',()=>{
   }
 });
 test('layout changes or newly bookable front-row positions fail closed instead of blindly subtracting 16',()=>{
-  for(const modify of [r=>r.seats[0].status='A',r=>r.seats[0].id='Z16',r=>r.totalSeatCount=95,r=>r.seats[0].column=2]){const r=raw();modify(r);assert.throws(()=>parseSeatCounts(r,RULE.theaterId,identity),/exclusion/);}
+  for(const modify of [r=>r.seats[0].status='A',r=>r.seats[0].id='Z16',r=>r.totalSeatCount=95,r=>r.seats[0].column=2,r=>r.totalAvailableSeatCount=56]){const r=raw();modify(r);assert.throws(()=>parseSeatCounts(r,RULE.theaterId,identity),/exclusion/);}
 });
 test('already-omitted or natively blocked seats are not subtracted from booked counts twice',()=>{
   const r=raw();r.seats=r.seats.filter(s=>!s.id.startsWith('A'));

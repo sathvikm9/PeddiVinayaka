@@ -49,6 +49,7 @@ function parseSeatCounts(raw,theaterId,identity){
   }
   const total=raw.seats.length,available=Object.values(groups).reduce((n,g)=>n+g.available,0);
   const consistent=total===raw.totalSeatCount&&available===raw.totalAvailableSeatCount;
+  if(prepared.nonSaleExclusion&&!consistent)throw Error('Confirmed exclusion leaves conflicting provider counts');
   return {status:consistent?'ok':'inconsistent',groups,total:consistent?total:null,available,unavailable:consistent?total-available:null,
     mappedTotal:total,reportedTotal:raw.totalSeatCount,reportedAvailable:raw.totalAvailableSeatCount,pricing:seatPricing(raw),allSeatPricing:seatPricing(raw,true),...(prepared.nonSaleExclusion?{nonSaleExclusion:prepared.nonSaleExclusion}:{})};
 }
