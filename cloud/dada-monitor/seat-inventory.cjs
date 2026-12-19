@@ -8,9 +8,9 @@ function snapshotTheaters(inventory,records){
       const key=`${t.id}:${s.id}`,r=expected.get(key);if(!r||used.has(key)||r.localDateTime!==s.localDateTime)throw Error('Snapshot does not match checked shows');used.add(key);
       let bookingUrl;
       try{const u=new URL(s.bookingUrl);if(u.protocol==='https:'&&u.hostname==='tickets.fandango.com'&&!u.username&&!u.password&&u.searchParams.get('mid')==='247784'&&u.searchParams.get('tid')?.toLowerCase()===t.id.toLowerCase()&&u.searchParams.get('showtimehashcode')===r.hash)bookingUrl=u.href;}catch{}
-      return {id:s.id,localDateTime:s.localDateTime,...(bookingUrl?{bookingUrl}:{}),...(['soldout','disabled'].includes(s.bookingStatus)?{bookingStatus:s.bookingStatus}:{})};
+      return {id:s.id,localDateTime:s.localDateTime,...(bookingUrl?{bookingUrl}:{}),...(['soldout','disabled'].includes(s.bookingStatus)?{bookingStatus:s.bookingStatus}:{}),...(s.historicalAsOf?{historicalAsOf:s.historicalAsOf}:{})};
     });
-    return {id:t.id,name:t.name,city:t.city,state:t.state,...(typeof t.chainCode==='string'?{chainCode:t.chainCode.slice(0,32)}:{}),shows};
+    return {id:t.id,name:t.name,city:t.city,state:t.state,...(typeof t.chainCode==='string'?{chainCode:t.chainCode.slice(0,32)}:{}),...(t.historicalAsOf?{historicalAsOf:t.historicalAsOf}:{}),shows};
   });
   if(used.size!==expected.size)throw Error('Some checked shows have no snapshot theatre');
   return theaters;

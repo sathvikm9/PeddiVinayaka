@@ -59,7 +59,8 @@ function reportSvg(data){
   const ranked=d.ranked.slice(0,d.states.length<22?15:20),stateBottom=bodyY+d.states.length*stateRow,rankBottom=bodyY+ranked.length*rankRow;
   const chainLeft=d.states.length<22,cx=chainLeft?p:rx,cw=chainLeft?left:right,cy=(chainLeft?stateBottom+62:rankBottom)+80,chainBody=cy+80;
   const baseH=Math.max(stateBottom+62,rankBottom,chainBody+d.chains.length*chainRow+62)+80;
-  const H=baseH+(d.totals.manual?90:0)+(d.totals.soldOut?70:0),out=[];
+  const carried=data.boxofficeTheaters?.reduce((n,t)=>n+t.shows.filter(s=>s.historicalAsOf).length,0)??0;
+  const H=baseH+(d.totals.manual?90:0)+(carried?60:0)+(d.totals.soldOut?70:0),out=[];
   const ink='#101114',muted='#292d33',red='#ad1f2d',rule='#c9cfd6',pale='#f6f7f9';
   const text=(x,y,t,size=26,color=ink,anchor='start',font='IBM Plex Sans',weight=500)=>out.push(`<text x="${x}" y="${y}" font-family="${font}" font-size="${size}" font-weight="${weight}" fill="${color}" text-anchor="${anchor}">${escape(t)}</text>`);
   const rect=(x,y,w,h,fill,round=0)=>out.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${round}" fill="${fill}"/>`);
@@ -104,6 +105,7 @@ function reportSvg(data){
     text(p,baseH+22,'Manual fallback: Regal Commerce Center, Dec 23, 5 PM | 128 booked / 128 seats | $1,977.60 gross',25,muted);
     text(p,baseH+58,`User reported ${reportTime(data.records.find(r=>r.manualFallback).manualFallback.reportedAt)}; automated map unavailable.`,23,muted);
   }
+  if(carried)text(p,baseH+(d.totals.manual?90:0)+28,`${carried} Cinemark Legacy shows use last verified Dec 18, 7:06 PM CT seat data; not a current seat check.`,23,muted);
   if(d.totals.soldOut)text(p,H-32,`${d.totals.soldOut} sold-out show(s): booked/gross estimates use prior verified sellable capacity and base prices, not confirmed sales.`,23,muted);
   out.push('</svg>');return out.join('');
 }

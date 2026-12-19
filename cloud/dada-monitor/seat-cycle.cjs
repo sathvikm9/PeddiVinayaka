@@ -7,6 +7,7 @@ const {renderReport}=require('./boxoffice-report.cjs');
 const {SCHEDULE_CST,nextSeatCheck}=require('./seat-schedule.cjs');
 const {applyManualFallbacks}=require('./manual-seat-fallbacks.cjs');
 const {withSeatHistory}=require('./seat-history.cjs');
+const {restoreLegacySeats}=require('./legacy-carryforward.cjs');
 async function runSeatCycle({github,context,core,onlyDate='both',reportOnly=false,scheduleOnly=false,scan=scanSeats,render=renderReport,publish=publishSeatFeed,now=Date.now,stateDir=path.join(__dirname,'state')}){
   if(onlyDate!=='both'&&!SEAT_DATES.includes(onlyDate))throw Error('Invalid requested seat date');
   fs.mkdirSync(stateDir,{recursive:true});const reports=[],failures=[];
@@ -30,7 +31,7 @@ async function runSeatCycle({github,context,core,onlyDate='both',reportOnly=fals
       const filePath=path.join(stateDir,seatFile(date)),assetPath=scheduleOnly?undefined:path.join(stateDir,imageFile(date));
       if(!scheduleOnly){
         if(data.records.length&&data.records.every(r=>r.status==='unavailable')&&!data.records.every(r=>r.reason==='sold-out'))snapshot(data);
-        data=applyManualFallbacks(data);
+        data=restoreLegacySeats(applyManualFallbacks(data));
         let previous=data;
         if(!reportOnly){try{previous=await read(seatFile(date));}catch(error){if(error.status!==404)throw error;}}
         data=await withSeatHistory({data,previous,github,context,core});

@@ -2,6 +2,7 @@ const {AFTER_MIDNIGHT_UNTIL,isShowForBusinessDate}=require('./dist/dada-business
 const {cadenceFor}=require('./cadence.cjs');
 const {dateConfig}=require('./dates.cjs');
 const coveragePlan=require('./coverage-plan.json');
+const legacyCarryForward=require('./legacy-carryforward.json');
 
 // Publish a whitelist of public listing fields; never publish raw monitor state.
 function bookingUrl(show,theaterId,businessDate) {
@@ -41,6 +42,13 @@ function snapshot(state) {
       ...(['soldout','disabled'].includes(s.bookingStatus)?{bookingStatus:s.bookingStatus}:{})
     }))
   })).filter(t=>t.shows.length);
+  if(state.historicalCarryForward===true&&businessDate===legacyCarryForward.showDate){
+    const source=legacyCarryForward.theater;
+    const live=theaters.find(t=>t.id===source.id);
+    const missing=source.shows.filter(s=>!live?.shows.some(current=>current.id===s.id)).map(s=>({...s,businessDate,overnight:false,isNew:false,historicalAsOf:legacyCarryForward.sourceCheckedAt}));
+    if(live)live.shows.push(...missing);
+    else theaters.push({...source,historicalAsOf:legacyCarryForward.sourceCheckedAt,shows:missing});
+  }
   const current=new Map(theaters.map(t=>[t.id,t]));
   const discoveries=(state.theaterDiscoveries||[]).map(t=>({
     id:t.id,name:t.name.trim(),city:t.city,state:t.state,chainCode:sanitizedChainCode(t.chainCode),firstSeenAt:t.firstSeenAt,lastSeenAt:t.lastSeenAt,

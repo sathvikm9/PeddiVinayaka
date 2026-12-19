@@ -28,6 +28,7 @@ type State = {
   theaterDiscoveries?: TheaterDiscovery[];
   showDiscoveries?: ShowDiscovery[];
   knownMarketZips?: string[];
+  historicalCarryForward?: boolean;
 };
 let blocked = false;
 let requests = 0;
@@ -117,7 +118,7 @@ async function main(): Promise<void> {
     const seen=new Set(previous?.seenTheaterIds??[]);
     const newlyFound=theaters.filter(t=>!seen.has(t.id));
     const pendingTheaters=mergeListings([...(previous?.pendingTheaters??[]),...newlyFound]);
-    const state: State={checkedAt,seenTheaterIds:[...seen],theaters,pendingTheaters,marketCount:markets.length,successfulMarkets,errors,lastEmailAt:previous?.lastEmailAt,requests,theaterDiscoveries,showDiscoveries,
+    const state: State={checkedAt,seenTheaterIds:[...seen],theaters,pendingTheaters,marketCount:markets.length,successfulMarkets,errors,lastEmailAt:previous?.lastEmailAt,requests,theaterDiscoveries,showDiscoveries,historicalCarryForward:showDate==='2026-12-23',
       showDate, counts, addedTheaterIds, addedShowKeys, previousCheckedAt:previous?.checkedAt,showIdAliases:stabilized.aliases,
       knownTheaterIds:[...new Set([...knownTheaters,...theaters.map(t=>t.id)])],
       knownShowKeys:[...new Set([...knownShows,...showKeys(theaters)])],
