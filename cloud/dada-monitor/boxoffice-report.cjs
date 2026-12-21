@@ -49,9 +49,9 @@ function boxofficeData(data){
     }
     add(totals,x);
     for(const [map,key]of [[states,t.state],[chains,chain(t)]]){if(!map.has(key))map.set(key,{name:key,...blank()});const a=map.get(key);for(const k of Object.keys(blank()))a[k]+=x[k];}
-    ranked.push({name:t.name,city:t.city,state:t.state,...x});
+    ranked.push({id:t.id,name:t.name,city:t.city,state:t.state,chainCode:t.chainCode,...x});
   }
-  return {checkedAt:data.checkedAt,showDate:data.showDate,totals,states:[...states.values()].sort((a,b)=>a.name.localeCompare(b.name)),chains:[...chains.values()].sort((a,b)=>chainOrder.indexOf(a.name)-chainOrder.indexOf(b.name)),ranked:ranked.filter(t=>t.priced).sort((a,b)=>b.grossCents-a.grossCents||b.booked-a.booked||a.name.localeCompare(b.name)).slice(0,20)};
+  return {checkedAt:data.checkedAt,showDate:data.showDate,totals,states:[...states.values()].sort((a,b)=>a.name.localeCompare(b.name)),chains:[...chains.values()].sort((a,b)=>chainOrder.indexOf(a.name)-chainOrder.indexOf(b.name)),theaters:ranked,ranked:ranked.filter(t=>t.priced).sort((a,b)=>b.grossCents-a.grossCents||b.booked-a.booked||a.name.localeCompare(b.name)).slice(0,20)};
 }
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 function reportSvg(data){

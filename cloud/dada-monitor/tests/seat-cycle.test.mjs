@@ -17,6 +17,13 @@ test('dated feed paths and overnight windows cannot leak Dec 23 into Dec 24',()=
   assert.equal(jobsFrom(i).length,1);i.theaters[0].shows[0].localDateTime='2026-12-23T23:00:00-06:00';assert.throws(()=>jobsFrom(i));
   assert.equal(snapshot(empty('2026-12-24')).showDate,'2026-12-24');assert.throws(()=>snapshot(empty('2026-12-25')));
 });
+test('published comparison retains only a valid earlier per-theatre summary',()=>{
+  const previousScan={checkedAt:'2026-12-15T12:00:00Z',theaters:[{id:'aacbt',name:'AMC Example',city:'Plano',state:'TX',chainCode:'AMC',booked:42,grossCents:72000,known:1,priced:1,shows:1}]};
+  const saved=snapshot({...empty('2026-12-23'),previousScan});
+  assert.deepEqual(saved.previousScan,previousScan);
+  assert.throws(()=>snapshot({...empty('2026-12-23'),previousScan:{...previousScan,checkedAt:time}}));
+  assert.throws(()=>snapshot({...empty('2026-12-23'),previousScan:{...previousScan,theaters:[previousScan.theaters[0],previousScan.theaters[0]]}}));
+});
 test('cycle scans dates sequentially, publishes independently and produces one bundle manifest',async()=>{
   const stateDir=mkdtempSync(join(tmpdir(),'dada-cycle-')),events=[];
   const github={rest:{repos:{getContent:async({path})=>({data:{content:Buffer.from(JSON.stringify({showDate:path==='dada.json'?'2026-12-23':'2026-12-24'})).toString('base64')}})}}};

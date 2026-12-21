@@ -3,7 +3,7 @@ const {SEAT_DATES,seatFile,inventoryFile,imageFile,seatWindow}=require('./seat-d
 const {scanSeats}=require('./seat-scan.cjs');
 const {attachSavedInventory}=require('./seat-inventory.cjs');
 const {snapshot,publishSeatFeed}=require('./seat-publish.cjs');
-const {renderReport}=require('./boxoffice-report.cjs');
+const {renderReport,boxofficeData}=require('./boxoffice-report.cjs');
 const {SCHEDULE_CST,nextSeatCheck}=require('./seat-schedule.cjs');
 const {applyManualFallbacks}=require('./manual-seat-fallbacks.cjs');
 const {withSeatHistory}=require('./seat-history.cjs');
@@ -35,6 +35,10 @@ async function runSeatCycle({github,context,core,onlyDate='both',reportOnly=fals
         let previous=data;
         if(!reportOnly){try{previous=await read(seatFile(date));}catch(error){if(error.status!==404)throw error;}}
         data=await withSeatHistory({data,previous,github,context,core});
+        if(!reportOnly&&previous.showDate===date&&previous.boxofficeTheaters&&Date.parse(previous.checkedAt)<Date.parse(data.checkedAt)){
+          const prior=boxofficeData(previous);
+          data.previousScan={checkedAt:prior.checkedAt,theaters:prior.theaters.map(t=>({id:t.id,name:t.name,city:t.city,state:t.state,...(t.chainCode?{chainCode:t.chainCode}:{}),booked:t.booked,grossCents:t.grossCents,known:t.known,priced:t.priced,shows:t.shows}))};
+        }
         if(reportOnly)data.revisedAt=new Date(now()).toISOString();
       }
       data=snapshot(data);
