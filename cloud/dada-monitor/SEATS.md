@@ -12,6 +12,11 @@ No source cookies, credentials or SVGs are published.
 Commerce Center (`aamac`), show `574717699`, December 23 at 5 PM EST:
 128 booked / 128 seats, USD $1,977.60 gross. This is user-reported data,
 not a successful seat-map response or a derived ticket-price assumption.
+It also stores the user's Screen 1 count for AMC South Barrington 24
+(`aadqg`), December 23 at 10:30 PM CST: 33 booked / 33 seats, including
+two wheelchair and two companion spaces, at the user-confirmed $21.05
+base price, or $694.65. This is a manual estimate, not a current map or
+confirmed paid sales.
 After the normal scan and bounded retry, only an unavailable result for that
 exact currently listed movie/date/theatre/show/time gets `manualFallback`.
 Readable maps (including explicitly inconsistent maps) always take priority.

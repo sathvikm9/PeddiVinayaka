@@ -60,7 +60,9 @@ function reportSvg(data){
   const chainLeft=d.states.length<22,cx=chainLeft?p:rx,cw=chainLeft?left:right,cy=(chainLeft?stateBottom+62:rankBottom)+80,chainBody=cy+80;
   const baseH=Math.max(stateBottom+62,rankBottom,chainBody+d.chains.length*chainRow+62)+80;
   const carried=data.boxofficeTheaters?.reduce((n,t)=>n+t.shows.filter(s=>s.historicalAsOf).length,0)??0;
-  const H=baseH+(d.totals.manual?90:0)+(carried?60:0)+(d.totals.soldOut?70:0),out=[];
+  const manualRecords=data.records.filter(r=>r.manualFallback);
+  const manualHeight=manualRecords.length*78;
+  const H=baseH+manualHeight+(carried?60:0)+(d.totals.soldOut?70:0),out=[];
   const ink='#101114',muted='#292d33',red='#ad1f2d',rule='#c9cfd6',pale='#f6f7f9';
   const text=(x,y,t,size=26,color=ink,anchor='start',font='IBM Plex Sans',weight=500)=>out.push(`<text x="${x}" y="${y}" font-family="${font}" font-size="${size}" font-weight="${weight}" fill="${color}" text-anchor="${anchor}">${escape(t)}</text>`);
   const rect=(x,y,w,h,fill,round=0)=>out.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${round}" fill="${fill}"/>`);
@@ -101,11 +103,14 @@ function reportSvg(data){
     values(x).forEach((v,k)=>text(chainCols[k+1],y+40,v,27,ink,'end','IBM Plex Sans',500));
   });
   totalRow(cx,chainBody+d.chains.length*chainRow,cw,chainCols,'TOTAL',d.totals);
-  if(d.totals.manual){
-    text(p,baseH+22,'Manual fallback: Regal Commerce Center, Dec 23, 5 PM | 128 booked / 128 seats | $1,977.60 gross',25,muted);
-    text(p,baseH+58,`User reported ${reportTime(data.records.find(r=>r.manualFallback).manualFallback.reportedAt)}; automated map unavailable.`,23,muted);
-  }
-  if(carried)text(p,baseH+(d.totals.manual?90:0)+28,`${carried} Cinemark Legacy shows use last verified Dec 18, 7:06 PM CT seat data; not a current seat check.`,23,muted);
+  manualRecords.forEach((r,i)=>{
+    const theatre=data.boxofficeTheaters.find(t=>t.id===r.theaterId);
+    const localHour=Number(r.localDateTime.slice(11,13)),time=`${localHour%12||12}:${r.localDateTime.slice(14,16)} ${localHour<12?'AM':'PM'}`;
+    const gross=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(r.manualFallback.grossCents/100);
+    text(p,baseH+i*78+22,`Manual fallback: ${theatre.name}, Dec 23, ${time} | ${r.manualFallback.booked} booked / ${r.manualFallback.total} seats | ${gross} gross`,25,muted);
+    text(p,baseH+i*78+55,`User reported ${reportTime(r.manualFallback.reportedAt)}; automated map unavailable.`,23,muted);
+  });
+  if(carried)text(p,baseH+manualHeight+28,`${carried} Cinemark Legacy shows use last verified Dec 18, 7:06 PM CT seat data; not a current seat check.`,23,muted);
   if(d.totals.soldOut)text(p,H-32,`${d.totals.soldOut} sold-out show(s): booked/gross estimates use prior verified sellable capacity and base prices, not confirmed sales.`,23,muted);
   out.push('</svg>');return out.join('');
 }
