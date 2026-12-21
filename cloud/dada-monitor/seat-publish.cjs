@@ -15,7 +15,7 @@ function snapshot(input){
   if(records.some(r=>r.localDateTime.slice(0,19)<window.start||r.localDateTime.slice(0,19)>=window.end))throw Error('Seat record is outside its dated feed');
   if(records.length&&records.every(r=>r.status==='unavailable')&&!records.every(r=>r.reason==='sold-out'&&r.soldOutFallback))throw Error('No readable maps; retaining the last completed published snapshot');
   for(const r of records){const key=`${r.theaterId}:${r.showId}`;if(keys.has(key))throw Error('Duplicate seat result');keys.add(key);}
-  const summary={shows:records.length,uniqueMaps:input.summary.uniqueMaps,attempted:input.summary.attempted,rechecked:input.summary.rechecked??0,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,manualFallbacks:records.filter(r=>r.manualFallback).length,soldOutFallbacks:records.filter(r=>r.soldOutFallback).length,carriedForward:input.boxofficeTheaters?.reduce((n,t)=>n+t.shows.filter(s=>s.historicalAsOf).length,0)??0,accessRestricted:input.summary.accessRestricted===true};
+  const summary={shows:records.length,uniqueMaps:input.summary.uniqueMaps,attempted:input.summary.attempted,rechecked:input.summary.rechecked??0,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,mapOnly:records.filter(r=>r.status==='map-only').length,unavailable:records.filter(r=>r.status==='unavailable').length,manualFallbacks:records.filter(r=>r.manualFallback).length,soldOutFallbacks:records.filter(r=>r.soldOutFallback).length,carriedForward:input.boxofficeTheaters?.reduce((n,t)=>n+t.shows.filter(s=>s.historicalAsOf).length,0)??0,accessRestricted:input.summary.accessRestricted===true};
   if(![summary.uniqueMaps,summary.attempted,summary.rechecked].every(n=>Number.isSafeInteger(n)&&n>=0)||summary.attempted>summary.uniqueMaps||summary.uniqueMaps>records.length||summary.rechecked>summary.attempted)throw Error('Invalid attempt summary');
   const boxofficeTheaters=input.boxofficeTheaters?snapshotTheaters({theaters:input.boxofficeTheaters},records):undefined;
   const seatHistory=cleanSeatHistory(input.seatHistory,input.showDate,input.checkedAt,input.movieId);
@@ -44,7 +44,7 @@ async function publishSeatFeed({github,context,core,filePath,assetPath}){
     catch(error){if(![409,422].includes(error.status)||attempt===4)throw error;}
   }
   core.info(`Seat-only feed published: ${JSON.stringify(data.summary)}`);
-  if(data.summary.unavailable||data.summary.mapDerived)core.warning('Some seat maps have unavailable or inconsistent totals; the website must not treat these as exact booked counts.');
+  if(data.summary.unavailable||data.summary.mapDerived||data.summary.mapOnly)core.warning('Some seat maps have unavailable, inconsistent, or omitted provider totals; map-only results are estimates, not confirmed provider counts.');
   await core.summary.addHeading(`Dada ${data.showDate} seat scan`).addRaw(`Checked: ${data.checkedAt}\n\n${JSON.stringify(data.summary)}\n\nSeat scan duration: ${((Date.parse(data.checkedAt)-Date.parse(data.startedAt))/1000).toFixed(1)} seconds\n\nScheduled daily at 11 AM, 4 PM and 9 PM CST. Next slot: ${data.nextCheckAt}\n\nReport image and feed share one completed snapshot. No holds, ticket selection or purchases.`,true).write();
 }
 module.exports={FILE,IMAGE,snapshot,publishSeatFeed};

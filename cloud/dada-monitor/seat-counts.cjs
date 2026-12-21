@@ -36,7 +36,8 @@ function category(type){
 
 function parseSeatCounts(raw,theaterId,identity){
   if(!raw||String(raw.tmsId).toLowerCase()!==theaterId.toLowerCase()||!Array.isArray(raw.seats)||!raw.seats.length)throw Error('Seat-map identity or inventory missing');
-  if(!integer(raw.totalSeatCount)||!raw.totalSeatCount||!integer(raw.totalAvailableSeatCount)||raw.totalAvailableSeatCount>raw.totalSeatCount)throw Error('Invalid provider totals');
+  const mapOnly=raw.totalSeatCount===undefined&&raw.totalAvailableSeatCount===undefined;
+  if(!mapOnly&&(!integer(raw.totalSeatCount)||!raw.totalSeatCount||!integer(raw.totalAvailableSeatCount)||raw.totalAvailableSeatCount>raw.totalSeatCount))throw Error('Invalid provider totals');
   const prepared=prepareSeatMap(raw,{...identity,theaterId});raw=prepared.raw;
   const groups=Object.fromEntries(CATEGORIES.map(k=>[k,{total:0,available:0,unavailable:0,reserved:0,blocked:0}])),positions=new Set();
   for(const seat of raw.seats){
@@ -48,10 +49,10 @@ function parseSeatCounts(raw,theaterId,identity){
     if(AVAILABLE.includes(seat.status))group.available++;else{group.unavailable++;group[RESERVED.includes(seat.status)?'reserved':'blocked']++;}
   }
   const total=raw.seats.length,available=Object.values(groups).reduce((n,g)=>n+g.available,0);
-  const consistent=total===raw.totalSeatCount&&available===raw.totalAvailableSeatCount;
+  const consistent=!mapOnly&&total===raw.totalSeatCount&&available===raw.totalAvailableSeatCount;
   if(prepared.nonSaleExclusion&&!consistent)throw Error('Confirmed exclusion leaves conflicting provider counts');
-  return {status:consistent?'ok':'inconsistent',groups,total:consistent?total:null,available,unavailable:consistent?total-available:null,
-    mappedTotal:total,reportedTotal:raw.totalSeatCount,reportedAvailable:raw.totalAvailableSeatCount,pricing:seatPricing(raw),allSeatPricing:seatPricing(raw,true),...(prepared.nonSaleExclusion?{nonSaleExclusion:prepared.nonSaleExclusion}:{})};
+  return {status:mapOnly?'map-only':consistent?'ok':'inconsistent',groups,total:consistent?total:null,available,unavailable:consistent?total-available:null,
+    mappedTotal:total,reportedTotal:mapOnly?null:raw.totalSeatCount,reportedAvailable:mapOnly?null:raw.totalAvailableSeatCount,pricing:seatPricing(raw),allSeatPricing:seatPricing(raw,true),...(prepared.nonSaleExclusion?{nonSaleExclusion:prepared.nonSaleExclusion}:{})};
 }
 
 function publicRecord(input){
@@ -63,13 +64,14 @@ function publicRecord(input){
   const soldOutFallback=cleanSoldOutFallback(input);
   if(manualFallback&&soldOutFallback)throw Error('Conflicting seat fallbacks');
   if(input.status==='unavailable')return {...base,reason:['access-restricted','source-error','invalid-map','not-checked','general-admission','missing-geometry','sold-out'].includes(input.reason)?input.reason:'source-error',...(manualFallback?{manualFallback}:{}),...(soldOutFallback?{soldOutFallback}:{})};
-  if(!['ok','inconsistent'].includes(input.status)||!integer(input.available)||!integer(input.mappedTotal)||!input.mappedTotal||!integer(input.reportedTotal)||!input.reportedTotal||!integer(input.reportedAvailable)||input.reportedAvailable>input.reportedTotal)throw Error('Invalid seat summary');
+  if(!['ok','inconsistent','map-only'].includes(input.status)||!integer(input.available)||!integer(input.mappedTotal)||!input.mappedTotal||(input.status==='map-only'?(input.reportedTotal!==null||input.reportedAvailable!==null):(!integer(input.reportedTotal)||!input.reportedTotal||!integer(input.reportedAvailable)||input.reportedAvailable>input.reportedTotal)))throw Error('Invalid seat summary');
   const groups={};
   for(const key of CATEGORIES){const g=input.groups?.[key];if(!g||![g.total,g.available,g.unavailable,g.reserved,g.blocked].every(integer)||g.total!==g.available+g.unavailable||g.unavailable!==g.reserved+g.blocked)throw Error('Invalid seat category');groups[key]={total:g.total,available:g.available,unavailable:g.unavailable,reserved:g.reserved,blocked:g.blocked};}
   const total=Object.values(groups).reduce((n,g)=>n+g.total,0),available=Object.values(groups).reduce((n,g)=>n+g.available,0);
   if(total!==input.mappedTotal||available!==input.available)throw Error('Invalid category totals');
   if(input.status==='ok'&&(input.total!==total||input.reportedTotal!==total||input.reportedAvailable!==available||input.unavailable!==total-available))throw Error('Invalid complete counts');
   if(input.status==='inconsistent'&&(input.total!==null||input.unavailable!==null||input.reportedTotal===total&&input.reportedAvailable===available))throw Error('Inconsistency must not imply exact totals');
+  if(input.status==='map-only'&&(input.total!==null||input.unavailable!==null))throw Error('Map-only totals must remain estimates');
   const cleanPricing=(p,reserved)=>{
     if(!p||p.currency!=='USD'||p.basis!=='adult-area-base-price'||!integer(p.pricedReservedSeats)||p.reservedSeats!==reserved||p.pricedReservedSeats>p.reservedSeats||p.unitPriceCents!==null&&(!integer(p.unitPriceCents)||p.unitPriceCents>100000)||p.estimatedGrossCents!==null&&!integer(p.estimatedGrossCents)||(p.pricedReservedSeats===p.reservedSeats)!==(p.estimatedGrossCents!==null))throw Error('Invalid seat pricing');
     return {currency:'USD',basis:'adult-area-base-price',unitPriceCents:p.unitPriceCents,estimatedGrossCents:p.estimatedGrossCents,pricedReservedSeats:p.pricedReservedSeats,reservedSeats:p.reservedSeats};

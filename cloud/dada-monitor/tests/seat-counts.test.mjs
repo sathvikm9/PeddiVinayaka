@@ -9,6 +9,12 @@ test('standard, wheelchair and companion places remain separate; repeated labels
 test('mismatched aggregates retain map-derived categories without inventing a reconciled provider total',()=>{
   const r=raw();r.totalSeatCount=4;const d=parseSeatCounts(r,'aacbt');assert.equal(d.status,'inconsistent');assert.equal(d.total,null);assert.equal(d.unavailable,null);assert.equal(d.available,2);
 });
+test('complete map without provider aggregates remains an explicitly map-only estimate',()=>{
+  const r=raw();delete r.totalSeatCount;delete r.totalAvailableSeatCount;
+  const d=parseSeatCounts(r,'aacbt');assert.equal(d.status,'map-only');assert.equal(d.mappedTotal,3);assert.equal(d.reportedTotal,null);assert.equal(d.reportedAvailable,null);assert.equal(d.groups.standard.reserved,1);
+  const published=publicRecord({...d,theaterId:'aacbt',showId:'1',hash:'v2-abc',localDateTime:'2026-12-23T17:00:00',checkedAt:new Date().toISOString()});assert.equal(published.status,'map-only');assert.equal(published.total,null);
+  const partial=raw();delete partial.totalSeatCount;assert.throws(()=>parseSeatCounts(partial,'aacbt'),/Invalid provider totals/);
+});
 test('identity, geometry and unknown statuses fail closed; source inconsistencies remain explicit',()=>{
   assert.throws(()=>parseSeatCounts(raw(),'other'));
   for(const change of [r=>r.seats[0].status='Z',r=>r.seats.push({...r.seats[0]})]){const r=raw();change(r);assert.throws(()=>parseSeatCounts(r,'aacbt'));}

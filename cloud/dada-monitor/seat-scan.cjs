@@ -73,7 +73,7 @@ async function scanSeats(input,{fetchImpl=fetch,now=Date.now,pause=ms=>new Promi
   const checkedAt=new Date(now()).toISOString();
   const nextCheckAt=nextSeatCheck(now());
   return applyManualFallbacks({version:3,movieId:'247784',showDate:input.showDate,startedAt,checkedAt,sourceCheckedAt:input.checkedAt,nextCheckAt,scheduleCst:SCHEDULE_CST,
-    summary:{shows:records.length,uniqueMaps:unique.size,attempted,rechecked,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:restricted},records,boxofficeTheaters:snapshotTheaters(input,records)});
+    summary:{shows:records.length,uniqueMaps:unique.size,attempted,rechecked,verified:records.filter(r=>r.status==='ok').length,mapDerived:records.filter(r=>r.status==='inconsistent').length,mapOnly:records.filter(r=>r.status==='map-only').length,unavailable:records.filter(r=>r.status==='unavailable').length,accessRestricted:restricted},records,boxofficeTheaters:snapshotTheaters(input,records)});
 }
 
 if(require.main===module){
