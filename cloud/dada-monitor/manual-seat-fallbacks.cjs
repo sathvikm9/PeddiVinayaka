@@ -4,11 +4,6 @@ const FALLBACKS=Object.freeze([Object.freeze({
   source:'user-reported',reportedAt:'2026-12-17T03:37:38Z',
   total:128,booked:128,grossCents:197760,currency:'USD'
 }),Object.freeze({
-  movieId:'247784',showDate:'2026-12-23',theaterId:'aadqg',showId:'v2-7532dec06f4d9ab99c6fea925bdbdc841767d2fb78bc484e763ce232217b6fdc',
-  localDateTime:'2026-12-23T22:30:00-06:00',
-  source:'user-reported',reportedAt:'2026-12-21T23:40:34Z',
-  total:33,booked:33,grossCents:69465,currency:'USD'
-}),Object.freeze({
   movieId:'247784',showDate:'2026-12-23',theaterId:'aamgg',showId:'manual-screen-13',
   localDateTime:'2026-12-23T18:30:00-05:00',
   source:'user-reported',reportedAt:'2026-12-21T23:58:39Z',

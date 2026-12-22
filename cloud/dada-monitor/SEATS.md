@@ -12,11 +12,8 @@ No source cookies, credentials or SVGs are published.
 Commerce Center (`aamac`), show `574717699`, December 23 at 5 PM EST:
 128 booked / 128 seats, USD $1,977.60 gross. This is user-reported data,
 not a successful seat-map response or a derived ticket-price assumption.
-It also stores the user's Screen 1 count for AMC South Barrington 24
-(`aadqg`), December 23 at 10:30 PM CST: 33 booked / 33 seats, including
-two wheelchair and two companion spaces, at the user-confirmed $21.05
-base price, or $694.65. This is a manual estimate, not a current map or
-confirmed paid sales.
+The December 23, 10:30 PM AMC South Barrington 24 performance is explicitly
+removed from listings, seat totals and reports by `removed-shows.cjs`.
 Two separately user-reported, unlisted Regal Downingtown performances are
 also held for December 23 at 6:30 PM EST: Screen 13 has 141 seats and Screen
 16 has 76 seats. Both are treated as sold out. Gross uses the $16.99 adult

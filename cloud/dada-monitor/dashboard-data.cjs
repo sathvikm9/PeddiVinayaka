@@ -36,7 +36,7 @@ function snapshot(state) {
   const theaters=state.theaters.map(t=>({
     id:t.id, name:t.name.trim(), city:t.city, state:t.state,chainCode:sanitizedChainCode(t.chainCode),
     isNew:newIds.has(t.id),
-    shows:t.bookings.filter(s=>isShowForBusinessDate(s.localDateTime,businessDate)).map(s=>({
+    shows:t.bookings.filter(s=>isShowForBusinessDate(s.localDateTime,businessDate)&&!require('./removed-shows.cjs').matches(businessDate,t.id,s)).map(s=>({
       id:s.id,localDateTime:s.localDateTime,businessDate,overnight:s.localDateTime.slice(0,10)!==businessDate,
       isNew:newShows.has(`${t.id}:${s.id}`),bookingUrl:bookingUrl(s,t.id,businessDate),
       ...(['soldout','disabled'].includes(s.bookingStatus)?{bookingStatus:s.bookingStatus}:{})
@@ -64,7 +64,7 @@ function snapshot(state) {
       isListed:!!listed,bookingUrl:listed?.bookingUrl,
       ...(listed?.bookingStatus?{bookingStatus:listed.bookingStatus}:{})
     };
-  }).filter(show=>isShowForBusinessDate(show.localDateTime,businessDate));
+  }).filter(show=>isShowForBusinessDate(show.localDateTime,businessDate)&&!require('./removed-shows.cjs').matches(businessDate,show.theaterId,show));
   return {
     version:1, movie:'Dada',year:2026,showDate:businessDate,businessDate,afterMidnightUntil:AFTER_MIDNIGHT_UNTIL,
     checkedAt:state.checkedAt,previousCheckedAt:state.previousCheckedAt||null,

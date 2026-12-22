@@ -6,8 +6,8 @@ const {FALLBACKS,applyManualFallbacks}=require('../manual-seat-fallbacks.cjs');
 const {publicRecord}=require('../seat-counts.cjs');
 const {scanSeats}=require('../seat-scan.cjs');
 const {boxofficeData,reportSvg}=require('../boxoffice-report.cjs');
+const {REMOVED,removeFromSeatFeed}=require('../removed-shows.cjs');
 const fallback=FALLBACKS[0];
-const southBarrington=FALLBACKS[1];
 const failed=()=>({theaterId:fallback.theaterId,showId:fallback.showId,localDateTime:fallback.localDateTime,hash:'v2-commerce',checkedAt:'2026-12-17T03:25:20Z',status:'unavailable',reason:'source-error'});
 const data=()=>({movieId:'247784',showDate:'2026-12-23',checkedAt:'2026-12-17T03:25:23Z',records:[failed()],boxofficeTheaters:[{id:'aamac',name:'Regal Commerce Center',city:'North Brunswick',state:'NJ',chainCode:'REGL',shows:[{id:fallback.showId,localDateTime:fallback.localDateTime}]}]});
 test('exact failed listing gets a persistent user-reported backup, not invented source groups or prices',()=>{
@@ -44,15 +44,12 @@ test('normal scan and its bounded retry both run before the manual fallback is a
   const out=await scanSeats(input,{minIntervalMs:0,retryDelayMs:0,pause:async()=>{},fetchImpl:async()=>{calls++;return {ok:false,status:400,json:async()=>[]};}});
   assert.equal(calls,2);assert.equal(out.summary.rechecked,1);assert.equal(out.records[0].manualFallback.booked,128);assert.equal(out.records[0].status,'unavailable');
 });
-test('South Barrington 10:30 PM manual count is exact-show only and a readable map replaces it',()=>{
+test('South Barrington 10:30 PM is removed from seats and report scope',()=>{
   const d=data(),r=d.records[0];
-  Object.assign(r,{theaterId:southBarrington.theaterId,showId:southBarrington.showId,localDateTime:southBarrington.localDateTime,hash:southBarrington.showId,reason:'sold-out'});
+  Object.assign(r,{theaterId:REMOVED.theaterId,showId:REMOVED.showId,localDateTime:REMOVED.localDateTime,hash:REMOVED.showId,reason:'sold-out'});
   d.boxofficeTheaters=[{id:r.theaterId,name:'AMC South Barrington 24',city:'South Barrington',state:'IL',chainCode:'AMC',shows:[{id:r.showId,localDateTime:r.localDateTime,bookingStatus:'soldout'}]}];
-  const out=applyManualFallbacks(d),f=out.records[0].manualFallback;
-  assert.equal(f.total,33);assert.equal(f.booked,33);assert.equal(f.grossCents,69465);
-  assert.equal(boxofficeData(out).totals.grossCents,69465);
-  assert.match(reportSvg(out),/\$694\.65 gross/);
-  assert.equal(applyManualFallbacks({...d,records:[{...r,status:'ok'}]}).records[0].manualFallback,undefined);
-  assert.equal(applyManualFallbacks({...d,records:[{...r,showId:'other'}]}).records[0].manualFallback,undefined);
-  assert.equal(applyManualFallbacks({...d,boxofficeTheaters:[]}).records[0].manualFallback,undefined);
+  const out=removeFromSeatFeed(applyManualFallbacks(d));
+  assert.equal(out.records.length,0);assert.equal(out.boxofficeTheaters.length,0);
+  assert.equal(boxofficeData(out).totals.grossCents,0);
+  assert.doesNotMatch(reportSvg(out),/South Barrington/);
 });
