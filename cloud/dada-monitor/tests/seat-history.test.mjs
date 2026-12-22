@@ -61,7 +61,8 @@ test('a provider total excluding exactly the non-sale positions is a strictly re
   const out=applySoldOutHistory(d,history),f=out.records[0].soldOutFallback;
   assert.equal(out.records[0].manualFallback,undefined);assert.equal(f.total,98);assert.equal(f.booked,98);assert.equal(f.grossCents,176400);assert.equal(f.capacityBasis,'provider-excludes-non-sale');
   assert.equal(snapshot(out).records[0].soldOutFallback.excludedMapPositions,2);
-  const mismatch=structuredClone(previous);mismatch.records[0].reportedTotal=97;assert.equal(mergeSeatHistory(d,mismatch).some(e=>e.theaterId==='target'),false);
+  const mismatch=structuredClone(previous);mismatch.records[0].reportedTotal=97;
+  const adjusted=mergeSeatHistory(d,mismatch).find(e=>e.theaterId==='target');assert.equal(adjusted.booked,87);assert.equal(adjusted.excludedMapPositions,3);
   const availability=structuredClone(previous);availability.records[0].reportedAvailable=9;assert.equal(mergeSeatHistory(d,availability).some(e=>e.theaterId==='target'),false);
 });
 test('a source-backed soldout estimate replaces an optional manual backup; manual figures cannot create a history entry',()=>{

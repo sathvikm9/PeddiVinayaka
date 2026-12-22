@@ -1,6 +1,7 @@
 const {publicRecord}=require('./seat-counts.cjs');
 const {seatFile}=require('./seat-dates.cjs');
 const {historyAllowed}=require('./seat-exclusions.cjs');
+const {effectiveSeats}=require('./seat-reconciliation.cjs');
 const key=r=>`${r.theaterId}:${r.hash}:${r.localDateTime}`;
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
 
@@ -35,10 +36,9 @@ function mergeSeatHistory(data,...previous){
     for(const record of source.records||[]){
       if(!['ok','inconsistent'].includes(record.status))continue;
       let r;try{r=publicRecord(record);}catch{continue;}
-      const groups=Object.values(r.groups),blocked=groups.reduce((n,g)=>n+g.blocked,0),booked=groups.reduce((n,g)=>n+g.reserved,0);
-      const reconciled=r.status==='inconsistent'&&blocked>0&&r.reportedTotal===r.mappedTotal-blocked&&r.reportedAvailable===r.available;
-      if(r.status!=='ok'&&!reconciled)continue;
-      add({movieId:data.movieId,theaterId:r.theaterId,hash:r.hash,localDateTime:r.localDateTime,mapCheckedAt:r.checkedAt,total:reconciled?r.reportedTotal:r.total,booked,available:r.available,blocked:reconciled?0:blocked,unitPriceCents:r.allSeatPricing?.unitPriceCents??null,...(reconciled?{capacityBasis:'provider-excludes-non-sale',excludedMapPositions:blocked,mappedTotal:r.mappedTotal}:{})});
+      const seats=effectiveSeats(r);
+      if(r.status!=='ok'&&!seats.reconciled)continue;
+      add({movieId:data.movieId,theaterId:r.theaterId,hash:r.hash,localDateTime:r.localDateTime,mapCheckedAt:r.checkedAt,total:seats.total,booked:seats.booked,available:seats.available,blocked:seats.blocked,unitPriceCents:seats.grossCents===null?null:r.allSeatPricing?.unitPriceCents??null,...(seats.reconciled?{capacityBasis:'provider-excludes-non-sale',excludedMapPositions:seats.excludedPositions,mappedTotal:r.mappedTotal}:{})});
     }
   }
   return cleanSeatHistory([...found.values()].sort((a,b)=>key(a).localeCompare(key(b))),data.showDate,data.checkedAt,data.movieId);

@@ -1,5 +1,6 @@
 const fs=require('node:fs'),path=require('node:path');
 const {snapshotTheaters}=require('./seat-inventory.cjs');
+const {effectiveSeats}=require('./seat-reconciliation.cjs');
 function roundGrossDollars(cents){
   if(!Number.isSafeInteger(cents)||cents<0)throw Error('Gross must be nonnegative integer cents');
   return Math.floor(cents/100)+(cents%100>=40?1:0);
@@ -44,8 +45,8 @@ function boxofficeData(data){
         continue;
       }
       x.known++;
-      for(const g of Object.values(r.groups)){x.booked+=g.reserved;x.capacity+=g.total;}
-      if(r.allSeatPricing?.estimatedGrossCents!=null){x.priced++;x.grossCents+=r.allSeatPricing.estimatedGrossCents;}
+      const seats=effectiveSeats(r);x.booked+=seats.booked;x.capacity+=seats.total;
+      if(seats.grossCents!==null){x.priced++;x.grossCents+=seats.grossCents;}
     }
     add(totals,x);
     for(const [map,key]of [[states,t.state],[chains,chain(t)]]){if(!map.has(key))map.set(key,{name:key,...blank()});const a=map.get(key);for(const k of Object.keys(blank()))a[k]+=x[k];}
