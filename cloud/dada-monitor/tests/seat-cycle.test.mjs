@@ -33,6 +33,17 @@ test('cycle scans dates sequentially, publishes independently and produces one b
     assert.equal(out.reports.length,2);assert.equal(out.failures.length,0);assert.deepEqual(events,['scan 2026-12-23','render 2026-12-23','publish dada-seats-2026-12-23.json','scan 2026-12-24','render 2026-12-24','publish dada-seats-2026-12-24.json']);
   }finally{rmSync(stateDir,{recursive:true,force:true});}
 });
+test('cycle reads large published inventory through the Git blob API',async()=>{
+  const stateDir=mkdtempSync(join(tmpdir(),'dada-large-inventory-'));let blobs=0;
+  const github={rest:{repos:{getContent:async({path})=>({data:{sha:path,encoding:'none'}})},git:{getBlob:async({file_sha})=>{
+    blobs++;const data=file_sha.startsWith('dada-seats-')?empty('2026-12-23'):{showDate:'2026-12-23'};
+    return {data:{encoding:'base64',content:Buffer.from(JSON.stringify(data)).toString('base64')}};
+  }}}};
+  try{
+    const out=await runSeatCycle({github,context:{repo:{}},core:{info(){},warning(){},setOutput(){}},onlyDate:'2026-12-23',stateDir,now:()=>Date.parse(time),scan:async()=>empty('2026-12-23'),render(){},publish:async()=>{}});
+    assert.equal(out.failures.length,0);assert.equal(out.reports.length,1);assert.equal(blobs,2);
+  }finally{rmSync(stateDir,{recursive:true,force:true});}
+});
 test('access restriction on the first date stops all subsequent source checks, even if no map could publish',async()=>{
   const stateDir=mkdtempSync(join(tmpdir(),'dada-cycle-'));let reads=0;
   const github={rest:{repos:{getContent:async()=>{reads++;return {data:{content:Buffer.from(JSON.stringify({showDate:'2026-12-23'})).toString('base64')}};}}}};

@@ -13,7 +13,13 @@ const {removeFromSeatFeed}=require('./removed-shows.cjs');
 async function runSeatCycle({github,context,core,onlyDate='both',reportOnly=false,scheduleOnly=false,scan=scanSeats,render=renderReport,publish=publishSeatFeed,now=Date.now,stateDir=path.join(__dirname,'state')}){
   if(onlyDate!=='both'&&!SEAT_DATES.includes(onlyDate))throw Error('Invalid requested seat date');
   fs.mkdirSync(stateDir,{recursive:true});const reports=[],failures=[];
-  const read=async file=>{const r=await github.rest.repos.getContent({...context.repo,path:file,ref:'dada-live-data'});if(!r.data.content)throw Error('Published feed missing');return JSON.parse(Buffer.from(r.data.content,'base64').toString());};
+  const read=async file=>{
+    const r=await github.rest.repos.getContent({...context.repo,path:file,ref:'dada-live-data'});
+    // The Contents API omits inline content for files above 1 MB.
+    const blob=r.data.content?r.data:await github.rest.git.getBlob({...context.repo,file_sha:r.data.sha}).then(x=>x.data);
+    if(blob.encoding!=='base64'&&blob.encoding!==undefined||!blob.content)throw Error(`Published feed ${file} has no readable blob`);
+    return JSON.parse(Buffer.from(blob.content,'base64').toString());
+  };
   // One shared workflow serializes dates, preserving the existing request rate.
   for(const date of SEAT_DATES.filter(d=>onlyDate==='both'||d===onlyDate)){
     if(now()>=Date.parse(seatWindow(date).stopAt))continue;
