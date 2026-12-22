@@ -17,6 +17,14 @@ It also stores the user's Screen 1 count for AMC South Barrington 24
 two wheelchair and two companion spaces, at the user-confirmed $21.05
 base price, or $694.65. This is a manual estimate, not a current map or
 confirmed paid sales.
+Two separately user-reported, unlisted Regal Downingtown performances are
+also held for December 23 at 6:30 PM EST: Screen 13 has 141 seats and Screen
+16 has 76 seats. Both are treated as sold out. Gross uses the $16.99 adult
+base fare observed on the theatre's listed Dada show, giving $2,395.59 and
+$1,291.24 respectively. These are manual estimates, not Fandango listings
+or verified paid sales. If any actual 6:30 PM listing appears, both unlisted
+entries are suspended pending screen-to-show reconciliation to avoid a
+possible duplicate. They are never given fabricated booking URLs or maps.
 After the normal scan and bounded retry, only an unavailable result for that
 exact currently listed movie/date/theatre/show/time gets `manualFallback`.
 Readable maps (including explicitly inconsistent maps) always take priority.

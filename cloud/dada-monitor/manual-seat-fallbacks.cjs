@@ -8,6 +8,16 @@ const FALLBACKS=Object.freeze([Object.freeze({
   localDateTime:'2026-12-23T22:30:00-06:00',
   source:'user-reported',reportedAt:'2026-12-21T23:40:34Z',
   total:33,booked:33,grossCents:69465,currency:'USD'
+}),Object.freeze({
+  movieId:'247784',showDate:'2026-12-23',theaterId:'aamgg',showId:'manual-screen-13',
+  localDateTime:'2026-12-23T18:30:00-05:00',
+  source:'user-reported',reportedAt:'2026-12-21T23:58:39Z',
+  total:141,booked:141,grossCents:239559,currency:'USD'
+}),Object.freeze({
+  movieId:'247784',showDate:'2026-12-23',theaterId:'aamgg',showId:'manual-screen-16',
+  localDateTime:'2026-12-23T18:30:00-05:00',
+  source:'user-reported',reportedAt:'2026-12-21T23:58:39Z',
+  total:76,booked:76,grossCents:129124,currency:'USD'
 })]);
 
 function configuredFallback(record){

@@ -105,10 +105,12 @@ function reportSvg(data){
   totalRow(cx,chainBody+d.chains.length*chainRow,cw,chainCols,'TOTAL',d.totals);
   manualRecords.forEach((r,i)=>{
     const theatre=data.boxofficeTheaters.find(t=>t.id===r.theaterId);
+    const show=theatre.shows.find(s=>s.id===r.showId);
     const localHour=Number(r.localDateTime.slice(11,13)),time=`${localHour%12||12}:${r.localDateTime.slice(14,16)} ${localHour<12?'AM':'PM'}`;
     const gross=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(r.manualFallback.grossCents/100);
-    text(p,baseH+i*78+22,`Manual fallback: ${theatre.name}, Dec 23, ${time} | ${r.manualFallback.booked} booked / ${r.manualFallback.total} seats | ${gross} gross`,25,muted);
-    text(p,baseH+i*78+55,`User reported ${reportTime(r.manualFallback.reportedAt)}; automated map unavailable.`,23,muted);
+    const label=show.manualUnlisted?`Screen ${r.showId.slice(-2)}, unlisted user report`:'Manual fallback';
+    text(p,baseH+i*78+22,`${label}: ${theatre.name}, Dec 23, ${time} | ${r.manualFallback.booked}/${r.manualFallback.total} seats | ${gross} gross`,25,muted);
+    text(p,baseH+i*78+55,show.manualUnlisted?`User reported ${reportTime(r.manualFallback.reportedAt)}; no Fandango show or seat map. Price uses theatre's $16.99 Dada base fare.`:`User reported ${reportTime(r.manualFallback.reportedAt)}; automated map unavailable.`,23,muted);
   });
   if(carried)text(p,baseH+manualHeight+28,`${carried} Cinemark Legacy shows use last verified Dec 18, 7:06 PM CT seat data; not a current seat check.`,23,muted);
   if(d.totals.soldOut)text(p,H-32,`${d.totals.soldOut} sold-out show(s): booked/gross estimates use prior verified sellable capacity and base prices, not confirmed sales.`,23,muted);
