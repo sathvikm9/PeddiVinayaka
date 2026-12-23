@@ -25,8 +25,6 @@ test('sold-out confirmation uses only the same hash/time verified capacity, pres
 });
 test('disputed Dec 23 sold-out responses stay disabled until their own map is readable',()=>{
   const examples=[
-    ['aatxu','v2-428a9e436f7a51e0a6031ccf61f8371548f0791db2a217f16badeb88c394f0f6','2026-12-23T18:45:00-07:00'],
-    ['aatxu','v2-4c3b79e1e1a3927f1f5902ed0eabca50d293b1adf1a805702e39b2d1e13a66e6','2026-12-23T22:45:00-07:00'],
     ['aafpi','v2-d50760f5d05fcb19f2d8f45cec3eb1420f9fb5be6ad489f69273cdd5e2e10f8f','2026-12-23T17:45:00-05:00']
   ];
   for(const [theaterId,showId,localDateTime] of examples){
@@ -47,19 +45,25 @@ test('disputed Dec 23 sold-out responses stay disabled until their own map is re
     assert.equal(restored.status,'ok');assert.equal(restored.soldOutEstimateDisabled,undefined);
   }
 });
-test('approved AMC Star John R sold-out response uses verified capacity again',()=>{
-  const previous=feed(),current=fail(feed());
-  const theaterId='aacvg',showId='v2-bf9544f5ae43ebf05dcf0e8ec27caf1529069b38a276b987ad96cd5f2693d34a',localDateTime='2026-12-23T17:00:00-05:00';
-  for(const source of [previous,current]){
-    source.records[0]={...source.records[0],theaterId,showId,localDateTime,hash:showId};
-    source.boxofficeTheaters[0].id=theaterId;
-    source.boxofficeTheaters[0].shows[0]={...source.boxofficeTheaters[0].shows[0],id:showId,localDateTime};
+test('approved AMC sold-out responses use verified capacity again',()=>{
+  const examples=[
+    ['aacvg','v2-bf9544f5ae43ebf05dcf0e8ec27caf1529069b38a276b987ad96cd5f2693d34a','2026-12-23T17:00:00-05:00'],
+    ['aatxu','v2-428a9e436f7a51e0a6031ccf61f8371548f0791db2a217f16badeb88c394f0f6','2026-12-23T18:45:00-07:00'],
+    ['aatxu','v2-4c3b79e1e1a3927f1f5902ed0eabca50d293b1adf1a805702e39b2d1e13a66e6','2026-12-23T22:45:00-07:00']
+  ];
+  for(const [theaterId,showId,localDateTime] of examples){
+    const previous=feed(),current=fail(feed());
+    for(const source of [previous,current]){
+      source.records[0]={...source.records[0],theaterId,showId,localDateTime,hash:showId};
+      source.boxofficeTheaters[0].id=theaterId;
+      source.boxofficeTheaters[0].shows[0]={...source.boxofficeTheaters[0].shows[0],id:showId,localDateTime};
+    }
+    current.records[0].soldOutEstimateDisabled=true;
+    const out=applySoldOutHistory(current,mergeSeatHistory(current,previous));
+    assert.equal(out.records[0].soldOutEstimateDisabled,undefined);
+    assert.equal(out.records[0].soldOutFallback.booked,98);
+    assert.equal(snapshot(out).summary.soldOutFallbacks,1);
   }
-  current.records[0].soldOutEstimateDisabled=true;
-  const out=applySoldOutHistory(current,mergeSeatHistory(current,previous));
-  assert.equal(out.records[0].soldOutEstimateDisabled,undefined);
-  assert.equal(out.records[0].soldOutFallback.booked,98);
-  assert.equal(snapshot(out).summary.soldOutFallbacks,1);
 });
 test('an ordinary failure, disappeared show, different hash/time or inconsistent prior map never implies sold out',()=>{
   const previous=feed(),history=mergeSeatHistory(previous);
