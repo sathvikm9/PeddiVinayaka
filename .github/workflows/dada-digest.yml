@@ -2,7 +2,7 @@ name: Dada Dec 23 website updates
 
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
       history_check_only:
@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       relay_test:
-        description: Test one automatic handoff after one minute; subsequent runs use normal 15/30-minute Central cadence
+        description: Test one automatic handoff after one minute; subsequent runs use normal 30-minute Central cadence
         type: boolean
         default: false
       predecessor_run_id:
@@ -52,7 +52,7 @@ jobs:
     needs: scheduler
     if: needs.scheduler.outputs.scan == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     concurrency:
       group: dada-dec23-scan
       cancel-in-progress: false

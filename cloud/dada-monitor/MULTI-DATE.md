@@ -12,7 +12,7 @@ namespaced by date.
 
 | Date | Central-time update cadence | Workflow |
 | --- | --- | --- |
-| December 23 | 15 minutes 08:00–23:00; 30 minutes overnight | dada-digest.yml |
+| December 23 | 30 minutes at all hours | dada-digest.yml |
 | December 24 | Hourly | dada-dec24.yml |
 | December 25 | Every two hours | dada-dec25.yml |
 | December 26 | Every two hours | dada-dec26.yml |

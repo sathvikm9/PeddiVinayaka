@@ -47,7 +47,7 @@ test('snapshots filter the selected business date and include only its next-day 
     const data=snapshot({showDate:date,checkedAt:'2026-12-13T19:15:00Z',errors:[],marketCount:171,successfulMarkets:171,theaters:[{id:'a',name:'Theatre',city:'Dallas',state:'TX',bookings:[date+'T17:00:00',next+'T02:50:00',next+'T04:00:00'].map((localDateTime,i)=>({id:String(i),localDateTime}))}]});
     assert.equal(data.showDate,date);assert.equal(data.counts.shows,2);
     assert.equal(data.theaters[0].shows[1].overnight,true);
-    assert.equal(data.schedule.dayIntervalMinutes,date==='2026-12-23'?15:date==='2026-12-24'?60:120);
+    assert.equal(data.schedule.dayIntervalMinutes,date==='2026-12-23'?30:date==='2026-12-24'?60:120);
   }
 });
 

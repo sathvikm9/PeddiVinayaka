@@ -4,20 +4,18 @@ Website-only mode. Email transport and mail secrets have been removed.
 `npm start` scans and persists data; it never sends email, even if an old
 caller supplies `--notify`. The old email history is retained for migration.
 
-GitHub Actions checks every 15 minutes from 08:00 through 23:00 exclusive
-in America/Chicago, and every 30 minutes overnight, on every day. Daytime
-targets are quarter hours; overnight targets are half hours. `cadence.cjs`
-handles timezone conversion and the 08:00/23:00 transitions. Configure
+GitHub Actions targets every 30 minutes in America/Chicago, at :00 and :30.
+`cadence.cjs` handles timezone conversion. Configure
 `dada-timer-1m` through `dada-timer-30m` with their matching integer wait
 minutes and no reviewers. Fractional waits round up to the next minute;
 these partial timers align the next check without skipping a boundary.
 Waits do not allocate runners. `dada-timer-test-1m` supports a one-off
-`relay_test` handoff; its child returns to normal 15/30-minute cadence.
+`relay_test` handoff; its child returns to the normal 30-minute cadence.
 No personal token is needed by the workflow.
 The Mac and Codex are not required. GitHub can still delay jobs during an
 outage; this is not an exact-time SLA.
 
-Cron at minutes 7, 22, 37 and 52 is a recovery watchdog, not the primary clock.
+Cron at minutes 7 and 37 is a recovery watchdog, not the primary clock.
 It skips while another timer chain is active. Manual refreshes may scan
 without creating another chain. A per-scan concurrency lock protects
 history. Disabling the workflow stops future dispatches; cancel pending

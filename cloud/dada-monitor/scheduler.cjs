@@ -20,7 +20,7 @@ async function handoff({github, context, core, now = Date.now(),businessDate}) {
   if (workflow.state !== 'active') {core.info('Workflow is disabled; not restarting it.');return false;}
   const {data:repo} = await github.rest.repos.get(context.repo);
   await github.rest.actions.createWorkflowDispatch({...context.repo, workflow_id:config.workflow, ref:repo.default_branch, inputs:{predecessor_run_id:String(context.runId)}});
-  core.info(`Dispatched the next ${config.date} scan with ${config.intervalMinutes||'15/30'}-minute Central cadence.`);
+  core.info(`Dispatched the next ${config.date} scan with ${config.intervalMinutes}-minute Central cadence.`);
   return true;
 }
 

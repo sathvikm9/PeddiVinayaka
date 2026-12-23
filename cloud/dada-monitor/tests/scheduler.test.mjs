@@ -4,7 +4,7 @@ import scheduler from '../scheduler.cjs';
 
 const activeTime = Date.parse('2026-12-10T00:00:00Z');
 const base = {runs:[],runId:20,eventName:'workflow_dispatch',now:activeTime};
-const timing={timeZone:'America/Chicago',intervalMinutes:15,nextScanAt:'2026-12-10T00:15:00.000Z',delayMinutes:15,timerEnvironment:'dada-timer-15m'};
+const timing={timeZone:'America/Chicago',intervalMinutes:30,nextScanAt:'2026-12-10T00:30:00.000Z',delayMinutes:30,timerEnvironment:'dada-timer-30m'};
 
 test('first run starts a scan and timer, and recovery cron does the same', () => {
   assert.deepEqual(scheduler.plan(base),{scan:true,relay:true,existingRunId:undefined,...timing});

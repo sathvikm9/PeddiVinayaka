@@ -4,7 +4,7 @@ function dateConfig(date=process.env.DADA_SHOW_DATE||DATES[0]) {
   if(!DATES.includes(date))throw new Error(`Unsupported Dada date: ${date}`);
   const original=date===DATES[0],day=Number(date.slice(-2));
   return {
-    date,intervalMinutes:original?null:day===24?60:120,
+    date,intervalMinutes:original?30:day===24?60:120,
     stateFile:original?'dada-national.json':`dada-${date}.json`,
     artifact:original?'dada-monitor-state':`dada-monitor-state-${date}`,
     feedFile:original?'dada.json':`dada-${date}.json`,
