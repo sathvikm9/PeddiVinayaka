@@ -2,6 +2,7 @@ const {publicRecord}=require('./seat-counts.cjs');
 const {seatFile}=require('./seat-dates.cjs');
 const {historyAllowed}=require('./seat-exclusions.cjs');
 const {effectiveSeats}=require('./seat-reconciliation.cjs');
+const {estimateDisabled}=require('./disabled-soldout-estimates.cjs');
 const key=r=>`${r.theaterId}:${r.hash}:${r.localDateTime}`;
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
 
@@ -47,7 +48,8 @@ function applySoldOutHistory(data,history){
   const scoped=cleanSeatHistory(history,data.showDate,data.checkedAt,data.movieId);
   const index=new Map(scoped.map(e=>[key(e),e]));
   return {...data,seatHistory:scoped,records:data.records.map(record=>{
-    const {soldOutFallback,...r}=record,e=index.get(key(r));
+    const {soldOutFallback,soldOutEstimateDisabled,...r}=record,e=index.get(key(r));
+    if(r.status==='unavailable'&&estimateDisabled(data,r))return publicRecord({...r,soldOutEstimateDisabled:true});
     if(r.status!=='unavailable'||!e)return r;
     const listed=data.boxofficeTheaters?.find(t=>t.id===r.theaterId)?.shows.find(s=>s.id===r.showId&&s.localDateTime===r.localDateTime);
     if(!listed||r.reason!=='sold-out'&&listed.bookingStatus!=='soldout')return r;
@@ -59,7 +61,7 @@ function applySoldOutHistory(data,history){
 async function withSeatHistory({data,previous,github,context,core,historyFile}){
   if(historyFile!==undefined&&!/^[a-zA-Z0-9][a-zA-Z0-9_-]*\.json$/.test(historyFile))throw Error('Invalid history feed filename');
   let history=mergeSeatHistory(data,previous);
-  const needed=()=>{const known=new Set(history.map(key));return data.records.some(r=>r.status==='unavailable'&&!known.has(key(r))&&(r.reason==='sold-out'||data.boxofficeTheaters?.find(t=>t.id===r.theaterId)?.shows.some(s=>s.id===r.showId&&s.localDateTime===r.localDateTime&&s.bookingStatus==='soldout')));};
+  const needed=()=>{const known=new Set(history.map(key));return data.records.some(r=>r.status==='unavailable'&&!estimateDisabled(data,r)&&!known.has(key(r))&&(r.reason==='sold-out'||data.boxofficeTheaters?.find(t=>t.id===r.theaterId)?.shows.some(s=>s.id===r.showId&&s.localDateTime===r.localDateTime&&s.bookingStatus==='soldout')));};
   // Migration/recovery is bounded and reads GitHub snapshots, not more source maps.
   if(needed()){
     try{

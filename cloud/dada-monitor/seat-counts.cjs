@@ -63,7 +63,8 @@ function publicRecord(input){
   const manualFallback=cleanManualFallback(input);
   const soldOutFallback=cleanSoldOutFallback(input);
   if(manualFallback&&soldOutFallback)throw Error('Conflicting seat fallbacks');
-  if(input.status==='unavailable')return {...base,reason:['access-restricted','source-error','invalid-map','not-checked','general-admission','missing-geometry','sold-out'].includes(input.reason)?input.reason:'source-error',...(manualFallback?{manualFallback}:{}),...(soldOutFallback?{soldOutFallback}:{})};
+  if(input.soldOutEstimateDisabled!==undefined&&(input.soldOutEstimateDisabled!==true||input.status!=='unavailable'||manualFallback||soldOutFallback))throw Error('Invalid disabled sold-out estimate');
+  if(input.status==='unavailable')return {...base,reason:['access-restricted','source-error','invalid-map','not-checked','general-admission','missing-geometry','sold-out'].includes(input.reason)?input.reason:'source-error',...(input.soldOutEstimateDisabled?{soldOutEstimateDisabled:true}:{}),...(manualFallback?{manualFallback}:{}),...(soldOutFallback?{soldOutFallback}:{})};
   if(!['ok','inconsistent','map-only'].includes(input.status)||!integer(input.available)||!integer(input.mappedTotal)||!input.mappedTotal||(input.status==='map-only'?(input.reportedTotal!==null||input.reportedAvailable!==null):(!integer(input.reportedTotal)||!input.reportedTotal||!integer(input.reportedAvailable)||input.reportedAvailable>input.reportedTotal)))throw Error('Invalid seat summary');
   const groups={};
   for(const key of CATEGORIES){const g=input.groups?.[key];if(!g||![g.total,g.available,g.unavailable,g.reserved,g.blocked].every(integer)||g.total!==g.available+g.unavailable||g.unavailable!==g.reserved+g.blocked)throw Error('Invalid seat category');groups[key]={total:g.total,available:g.available,unavailable:g.unavailable,reserved:g.reserved,blocked:g.blocked};}

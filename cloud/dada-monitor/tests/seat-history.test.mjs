@@ -23,6 +23,31 @@ test('sold-out confirmation uses only the same hash/time verified capacity, pres
   const clean=snapshot(out);assert.equal(clean.summary.soldOutFallbacks,1);assert.equal(clean.seatHistory.length,2);assert.equal(boxofficeData(clean).totals.booked,186);assert.equal(boxofficeData(clean).totals.grossCents,334800);
   assert.equal(mergeSeatHistory(fail(feed()),out).length,2);
 });
+test('four disputed Dec 23 sold-out responses stay disabled until their own map is readable',()=>{
+  const examples=[
+    ['aatxu','v2-428a9e436f7a51e0a6031ccf61f8371548f0791db2a217f16badeb88c394f0f6','2026-12-23T18:45:00-07:00'],
+    ['aatxu','v2-4c3b79e1e1a3927f1f5902ed0eabca50d293b1adf1a805702e39b2d1e13a66e6','2026-12-23T22:45:00-07:00'],
+    ['aacvg','v2-bf9544f5ae43ebf05dcf0e8ec27caf1529069b38a276b987ad96cd5f2693d34a','2026-12-23T17:00:00-05:00'],
+    ['aafpi','v2-d50760f5d05fcb19f2d8f45cec3eb1420f9fb5be6ad489f69273cdd5e2e10f8f','2026-12-23T17:45:00-05:00']
+  ];
+  for(const [theaterId,showId,localDateTime] of examples){
+    const previous=feed(),d=fail(feed());
+    for(const source of [previous,d]){
+      source.records[0]={...source.records[0],theaterId,showId,localDateTime,hash:showId};
+      source.boxofficeTheaters[0].id=theaterId;
+      source.boxofficeTheaters[0].shows[0]={...source.boxofficeTheaters[0].shows[0],id:showId,localDateTime};
+    }
+    const history=mergeSeatHistory(d,previous);
+    const disabled=applySoldOutHistory(d,history),record=disabled.records[0];
+    assert.equal(record.status,'unavailable');assert.equal(record.soldOutEstimateDisabled,true);
+    assert.equal(record.soldOutFallback,undefined);
+    assert.equal(boxofficeData(snapshot(disabled)).totals.booked,88);
+    const recovered=structuredClone(disabled);
+    recovered.records[0]=previous.records[0];
+    const restored=applySoldOutHistory(recovered,history).records[0];
+    assert.equal(restored.status,'ok');assert.equal(restored.soldOutEstimateDisabled,undefined);
+  }
+});
 test('an ordinary failure, disappeared show, different hash/time or inconsistent prior map never implies sold out',()=>{
   const previous=feed(),history=mergeSeatHistory(previous);
   for(const mutate of [d=>d.records[0].reason='source-error',d=>d.records[0].hash='v2-different',d=>d.records[0].localDateTime=date+'T19:00:00-06:00',d=>d.boxofficeTheaters[0].shows=[]]){

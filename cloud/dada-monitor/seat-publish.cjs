@@ -30,6 +30,7 @@ function snapshot(input){
   const seatHistory=cleanSeatHistory(input.seatHistory,input.showDate,input.checkedAt,input.movieId);
   const recomputed=applySoldOutHistory({...input,records,boxofficeTheaters},seatHistory).records;
   if(records.some((r,i)=>r.soldOutFallback&&JSON.stringify(r.soldOutFallback)!==JSON.stringify(recomputed[i].soldOutFallback)))throw Error('Sold-out estimate must match verified history and current confirmation');
+  if(records.some((r,i)=>Boolean(r.soldOutEstimateDisabled)!==Boolean(recomputed[i].soldOutEstimateDisabled)||r.soldOutEstimateDisabled&&r.soldOutFallback))throw Error('Disabled sold-out estimate policy mismatch');
   if(input.report&&(input.report.version!==1||input.report.imageFile!==image||input.report.snapshotAt!==input.checkedAt||!boxofficeTheaters))throw Error('Report must match the completed snapshot');
   return {version:3,movieId:'247784',showDate:input.showDate,scheduleCst:SCHEDULE_CST,...(input.scheduleUpdatedAt?{scheduleUpdatedAt:input.scheduleUpdatedAt}:{}),...(input.revisedAt?{revisedAt:input.revisedAt}:{}),startedAt:input.startedAt,checkedAt:input.checkedAt,sourceCheckedAt:input.sourceCheckedAt,nextCheckAt:input.nextCheckAt,summary,records,seatHistory,...(boxofficeTheaters?{boxofficeTheaters}:{}),...(previousScan?{previousScan}:{}),...(input.report?{report:{version:1,imageFile:image,snapshotAt:input.checkedAt}}:{})};
 }
