@@ -1,4 +1,4 @@
-const {isManualUnlistedShow}=require('./manual-unlisted.cjs');
+const {configuredUnlistedShow}=require('./manual-unlisted.cjs');
 function snapshotTheaters(inventory,records){
   if(!Array.isArray(inventory?.theaters)||!Array.isArray(records))throw Error('Snapshot inventory missing');
   const expected=new Map(records.map(r=>[`${r.theaterId}:${r.showId}`,r])),used=new Set(),ids=new Set();
@@ -9,9 +9,9 @@ function snapshotTheaters(inventory,records){
       const key=`${t.id}:${s.id}`,r=expected.get(key);if(!r||used.has(key)||r.localDateTime!==s.localDateTime)throw Error('Snapshot does not match checked shows');used.add(key);
       let bookingUrl;
       try{const u=new URL(s.bookingUrl);if(u.protocol==='https:'&&u.hostname==='tickets.fandango.com'&&!u.username&&!u.password&&u.searchParams.get('mid')==='247784'&&u.searchParams.get('tid')?.toLowerCase()===t.id.toLowerCase()&&u.searchParams.get('showtimehashcode')===r.hash)bookingUrl=u.href;}catch{}
-      const manualUnlisted=isManualUnlistedShow(t.id,s);
-      if(s.manualUnlisted!==undefined&&(!manualUnlisted||s.bookingUrl!==undefined||r.hash!==null||!r.manualFallback))throw Error('Invalid unlisted manual show');
-      return {id:s.id,localDateTime:s.localDateTime,...(bookingUrl?{bookingUrl}:{}),...(manualUnlisted?{manualUnlisted:true}:{}),...(['soldout','disabled'].includes(s.bookingStatus)?{bookingStatus:s.bookingStatus}:{}),...(s.historicalAsOf?{historicalAsOf:s.historicalAsOf}:{})};
+      const manualConfig=configuredUnlistedShow(t.id,s),manualUnlisted=Boolean(manualConfig);
+      if(s.manualUnlisted!==undefined&&(!manualUnlisted||s.bookingUrl!==undefined||r.hash!==null||!r.manualFallback)||s.format!==undefined&&(!manualUnlisted||s.format!==manualConfig.format))throw Error('Invalid unlisted manual show');
+      return {id:s.id,localDateTime:s.localDateTime,...(bookingUrl?{bookingUrl}:{}),...(manualUnlisted?{manualUnlisted:true}:{}),...(manualConfig?.format?{format:manualConfig.format}:{}),...(['soldout','disabled'].includes(s.bookingStatus)?{bookingStatus:s.bookingStatus}:{}),...(s.historicalAsOf?{historicalAsOf:s.historicalAsOf}:{})};
     });
     return {id:t.id,name:t.name,city:t.city,state:t.state,...(typeof t.chainCode==='string'?{chainCode:t.chainCode.slice(0,32)}:{}),...(t.historicalAsOf?{historicalAsOf:t.historicalAsOf}:{}),shows};
   });

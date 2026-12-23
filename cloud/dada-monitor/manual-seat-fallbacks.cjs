@@ -13,6 +13,13 @@ const FALLBACKS=Object.freeze([Object.freeze({
   localDateTime:'2026-12-23T18:30:00-05:00',
   source:'user-reported',reportedAt:'2026-12-21T23:58:39Z',
   total:76,booked:76,grossCents:129124,currency:'USD'
+}),Object.freeze({
+  movieId:'247784',showDate:'2026-12-23',theaterId:'aacbt',showId:'manual-dallas-xd-0020',
+  localDateTime:'2026-12-24T00:20:00-06:00',format:'XD',
+  theaterName:'Cinemark Dallas XD and IMAX',city:'Dallas',state:'TX',chainCode:'CNMK',
+  source:'user-reported',reportedAt:'2026-12-23T04:52:09Z',
+  // Cinemark screenshot: 236 positions outside non-bookable C/D rows; 61 gray at $20.
+  total:236,booked:61,grossCents:122000,currency:'USD'
 })]);
 
 function configuredFallback(record){

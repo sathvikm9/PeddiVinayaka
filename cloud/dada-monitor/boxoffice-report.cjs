@@ -109,9 +109,11 @@ function reportSvg(data){
     const show=theatre.shows.find(s=>s.id===r.showId);
     const localHour=Number(r.localDateTime.slice(11,13)),time=`${localHour%12||12}:${r.localDateTime.slice(14,16)} ${localHour<12?'AM':'PM'}`;
     const gross=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(r.manualFallback.grossCents/100);
-    const label=show.manualUnlisted?`Screen ${r.showId.slice(-2)}, unlisted user report`:'Manual fallback';
-    text(p,baseH+i*78+22,`${label}: ${theatre.name}, Dec 23, ${time} | ${r.manualFallback.booked}/${r.manualFallback.total} seats | ${gross} gross`,25,muted);
-    text(p,baseH+i*78+55,show.manualUnlisted?`User reported ${reportTime(r.manualFallback.reportedAt)}; no Fandango show or seat map. Price uses theatre's $16.99 Dada base fare.`:`User reported ${reportTime(r.manualFallback.reportedAt)}; automated map unavailable.`,23,muted);
+    const label=show.format==='XD'?'XD, unlisted screenshot':show.manualUnlisted?`Screen ${r.showId.slice(-2)}, unlisted user report`:'Manual fallback';
+    const date=r.localDateTime.slice(0,10)===data.showDate?'Dec 23':'Dec 24 (Dec 23 late night)';
+    text(p,baseH+i*78+22,`${label}: ${theatre.name}, ${date}, ${time} | ${r.manualFallback.booked}/${r.manualFallback.total} seats | ${gross} gross`,25,muted);
+    const note=show.format==='XD'?`User screenshot ${reportTime(r.manualFallback.reportedAt)}; C/D rows excluded; 61 gray seats x $20. No Fandango map; sales unconfirmed.`:show.manualUnlisted?`User reported ${reportTime(r.manualFallback.reportedAt)}; no Fandango show or seat map. Price uses theatre's $16.99 Dada base fare.`:`User reported ${reportTime(r.manualFallback.reportedAt)}; automated map unavailable.`;
+    text(p,baseH+i*78+55,note,23,muted);
   });
   if(carried)text(p,baseH+manualHeight+28,`${carried} Cinemark Legacy shows use last verified Dec 18, 7:06 PM CT seat data; not a current seat check.`,23,muted);
   if(d.totals.soldOut)text(p,H-32,`${d.totals.soldOut} sold-out show(s): booked/gross estimates use prior verified sellable capacity and base prices, not confirmed sales.`,23,muted);

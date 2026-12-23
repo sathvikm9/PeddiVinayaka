@@ -31,6 +31,37 @@ test('a same-time source listing suspends both manual screens rather than riskin
   assert.equal(out.records.length,2);assert.equal(out.boxofficeTheaters[0].shows.length,2);
   assert.equal(out.records.some(r=>r.manualFallback),false);
 });
+test('Dallas XD late-night screenshot excludes C/D rows and contributes to all totals and report',()=>{
+  const d=base(),original=d.records[0];
+  d.revisedAt='2026-12-23T04:55:00Z';
+  d.records.push({...original,theaterId:'aacbt',showId:'source-dallas',hash:'v2-dallas',localDateTime:'2026-12-23T21:00:00-06:00'});
+  d.boxofficeTheaters.push({id:'aacbt',name:'Cinemark Dallas XD and IMAX',city:'Dallas',state:'TX',chainCode:'CNMK',shows:[{id:'source-dallas',localDateTime:'2026-12-23T21:00:00-06:00'}]});
+  d.summary={uniqueMaps:2,attempted:2};
+  const once=applyManualUnlisted(d),twice=applyManualUnlisted(once);
+  assert.deepEqual(twice,once);
+  const record=once.records.find(r=>r.showId==='manual-dallas-xd-0020');
+  assert.equal(record.localDateTime,'2026-12-24T00:20:00-06:00');
+  assert.deepEqual([record.manualFallback.booked,record.manualFallback.total,record.manualFallback.grossCents],[61,236,122000]);
+  const clean=snapshot(once),report=boxofficeData(clean),dallas=clean.boxofficeTheaters.find(t=>t.id==='aacbt');
+  assert.equal(dallas.shows.find(s=>s.id===record.showId).format,'XD');
+  assert.equal(report.totals.booked,278);assert.equal(report.totals.capacity,455);assert.equal(report.totals.grossCents,490683);
+  assert.equal(report.theaters.find(t=>t.id==='aacbt').booked,61);
+  assert.equal(report.theaters.find(t=>t.id==='aacbt').grossCents,122000);
+  assert.equal(report.states.find(s=>s.name==='TX').booked,61);
+  assert.equal(report.chains.find(s=>s.name==='Cinemark').booked,61);
+  assert.match(reportSvg(clean),/XD, unlisted screenshot/);
+  assert.match(reportSvg(clean),/C\/D rows excluded; 61 gray seats x \$20/);
+  const noDallas=base();noDallas.revisedAt=d.revisedAt;
+  const retained=applyManualUnlisted(noDallas);
+  assert.equal(retained.boxofficeTheaters.find(t=>t.id==='aacbt').shows[0].format,'XD');
+  assert.equal(retained.records.find(r=>r.showId===record.showId).manualFallback.booked,61);
+  assert.equal(boxofficeData(snapshot(retained)).totals.booked,278);
+  const source=structuredClone(d);
+  source.records.push({...original,theaterId:'aacbt',showId:'source-0020',hash:'v2-source-0020',localDateTime:record.localDateTime});
+  source.boxofficeTheaters[1].shows.push({id:'source-0020',localDateTime:record.localDateTime});
+  assert.equal(applyManualUnlisted(source).records.some(r=>r.showId===record.showId),false);
+  const old=base();assert.equal(applyManualUnlisted(old).records.some(r=>r.showId===record.showId),false);
+});
 test('manual-only records cannot impersonate verified source maps or other theatres',()=>{
   const d=applyManualUnlisted(base());
   assert.throws(()=>publicRecord({...d.records[1],status:'ok'}),/Invalid seat record|manual/);

@@ -39,6 +39,7 @@ async function runSeatCycle({github,context,core,onlyDate='both',reportOnly=fals
       const filePath=path.join(stateDir,seatFile(date)),assetPath=scheduleOnly?undefined:path.join(stateDir,imageFile(date));
       if(!scheduleOnly){
         if(data.records.length&&data.records.every(r=>r.status==='unavailable')&&!data.records.every(r=>r.reason==='sold-out'))snapshot(data);
+        if(reportOnly)data.revisedAt=new Date(now()).toISOString();
         data=removeFromSeatFeed(applyManualUnlisted(restoreLegacySeats(applyManualFallbacks(data))));
         let previous=data;
         if(!reportOnly){try{previous=await read(seatFile(date));}catch(error){if(error.status!==404)throw error;}}
@@ -47,7 +48,6 @@ async function runSeatCycle({github,context,core,onlyDate='both',reportOnly=fals
           const prior=boxofficeData(previous);
           data.previousScan={checkedAt:prior.checkedAt,theaters:prior.theaters.map(t=>({id:t.id,name:t.name,city:t.city,state:t.state,...(t.chainCode?{chainCode:t.chainCode}:{}),booked:t.booked,grossCents:t.grossCents,known:t.known,priced:t.priced,shows:t.shows}))};
         }
-        if(reportOnly)data.revisedAt=new Date(now()).toISOString();
       }
       data=snapshot(data);
       if(!scheduleOnly){render(data,assetPath);data.report={version:1,imageFile:imageFile(date),snapshotAt:data.checkedAt};}
