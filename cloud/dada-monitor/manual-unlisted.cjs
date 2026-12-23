@@ -1,9 +1,10 @@
 const {FALLBACKS}=require('./manual-seat-fallbacks.cjs');
-const UNLISTED=FALLBACKS.filter(f=>f.showId.startsWith('manual-screen-')||f.showId==='manual-dallas-xd-0020');
-const ids=new Set(UNLISTED.map(f=>`${f.theaterId}:${f.showId}`));
+const LEGACY_UNLISTED=FALLBACKS.filter(f=>f.showId.startsWith('manual-screen-')||f.showId==='manual-dallas-xd-0020');
+const UNLISTED=LEGACY_UNLISTED.filter(f=>!f.retired);
+const ids=new Set(LEGACY_UNLISTED.map(f=>`${f.theaterId}:${f.showId}`));
 
 const configuredUnlistedShow=(theaterId,show)=>show?.manualUnlisted===true?
-  UNLISTED.find(f=>f.theaterId===theaterId&&f.showId===show.id&&f.localDateTime===show.localDateTime):undefined;
+  LEGACY_UNLISTED.find(f=>f.theaterId===theaterId&&f.showId===show.id&&f.localDateTime===show.localDateTime):undefined;
 const isManualUnlistedShow=(theaterId,show)=>Boolean(configuredUnlistedShow(theaterId,show));
 
 function applyManualUnlisted(data){
