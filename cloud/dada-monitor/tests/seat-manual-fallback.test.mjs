@@ -46,10 +46,22 @@ test('normal scan and its bounded retry both run before the manual fallback is a
 });
 test('South Barrington 10:30 PM is removed from seats and report scope',()=>{
   const d=data(),r=d.records[0];
-  Object.assign(r,{theaterId:REMOVED.theaterId,showId:REMOVED.showId,localDateTime:REMOVED.localDateTime,hash:REMOVED.showId,reason:'sold-out'});
+  Object.assign(r,{theaterId:REMOVED[0].theaterId,showId:REMOVED[0].showId,localDateTime:REMOVED[0].localDateTime,hash:REMOVED[0].showId,reason:'sold-out'});
   d.boxofficeTheaters=[{id:r.theaterId,name:'AMC South Barrington 24',city:'South Barrington',state:'IL',chainCode:'AMC',shows:[{id:r.showId,localDateTime:r.localDateTime,bookingStatus:'soldout'}]}];
   const out=removeFromSeatFeed(applyManualFallbacks(d));
   assert.equal(out.records.length,0);assert.equal(out.boxofficeTheaters.length,0);
   assert.equal(boxofficeData(out).totals.grossCents,0);
   assert.doesNotMatch(reportSvg(out),/South Barrington/);
+});
+test('disabled Dallas 12:45 AM is removed without removing the manual 12:20 AM XD show',()=>{
+  const d=data(),removed=REMOVED[1];
+  d.records=[{...failed(),theaterId:removed.theaterId,showId:removed.showId,hash:removed.showId,localDateTime:removed.localDateTime,reason:'sold-out',soldOutFallback:{source:'soldout-prior-verified-map',booked:65,total:65,grossCents:140725}},
+    {...failed(),theaterId:removed.theaterId,showId:'manual-dallas-xd-0020',localDateTime:'2026-12-24T00:20:00-06:00'}];
+  d.boxofficeTheaters=[{id:removed.theaterId,name:'Cinemark Dallas XD and IMAX',city:'Dallas',state:'TX',shows:[
+    {id:removed.showId,localDateTime:removed.localDateTime,bookingStatus:'soldout'},
+    {id:'manual-dallas-xd-0020',localDateTime:'2026-12-24T00:20:00-06:00'}]}];
+  const out=removeFromSeatFeed(d);
+  assert.equal(out.records.length,1);
+  assert.equal(out.records[0].showId,'manual-dallas-xd-0020');
+  assert.deepEqual(out.boxofficeTheaters[0].shows.map(s=>s.id),['manual-dallas-xd-0020']);
 });
