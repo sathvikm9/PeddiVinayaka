@@ -27,6 +27,17 @@ function validateState(text,businessDate) {
   return state;
 }
 
+function readArtifactState(zip,stateFile,dir) {
+  const output=path.join(dir,'restored-state.json');
+  const fd=fs.openSync(output,'w');
+  try {
+    execFileSync('unzip',['-p',zip,stateFile],{stdio:['ignore',fd,'pipe']});
+  } finally {
+    fs.closeSync(fd);
+  }
+  return fs.readFileSync(output,'utf8');
+}
+
 async function restore({github, context, core,businessDate}) {
   const config=dateConfig(businessDate);
   const {owner, repo} = context.repo;
@@ -42,7 +53,7 @@ async function restore({github, context, core,businessDate}) {
     try {
       const zip = path.join(dir,'state.zip');
       fs.writeFileSync(zip,Buffer.from(response.data));
-      text = execFileSync('unzip',['-p',zip,config.stateFile],{encoding:'utf8'});
+      text = readArtifactState(zip,config.stateFile,dir);
     } finally {fs.rmSync(dir,{recursive:true,force:true});}
     core.info(`Restored state from artifact ${latest.id}`);
   } else {
@@ -77,4 +88,4 @@ async function cleanup({github,context,core,businessDate}) {
   }
 }
 
-module.exports={restore,cleanup,validateState};
+module.exports={restore,cleanup,validateState,readArtifactState};
