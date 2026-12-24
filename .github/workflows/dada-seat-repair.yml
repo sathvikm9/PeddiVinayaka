@@ -4,7 +4,7 @@ on:
     inputs:
       show_date:
         type: choice
-        options: ['2026-12-23', '2026-12-24']
+        options: ['2026-12-24']
         required: true
       theater_id:
         type: string

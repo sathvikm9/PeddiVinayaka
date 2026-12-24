@@ -22,6 +22,7 @@ async function runSeatCycle({github,context,core,onlyDate='both',reportOnly=fals
   };
   // One shared workflow serializes dates, preserving the existing request rate.
   for(const date of SEAT_DATES.filter(d=>onlyDate==='both'||d===onlyDate)){
+    if(date==='2026-12-23'&&now()>=Date.parse('2026-12-23T19:00:00Z'))continue;
     if(now()>=Date.parse(seatWindow(date).stopAt))continue;
     let restricted=false;
     try{

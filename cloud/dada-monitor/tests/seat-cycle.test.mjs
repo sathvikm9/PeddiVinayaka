@@ -33,6 +33,19 @@ test('cycle scans dates sequentially, publishes independently and produces one b
     assert.equal(out.reports.length,2);assert.equal(out.failures.length,0);assert.deepEqual(events,['scan 2026-12-23','render 2026-12-23','publish dada-seats-2026-12-23.json','scan 2026-12-24','render 2026-12-24','publish dada-seats-2026-12-24.json']);
   }finally{rmSync(stateDir,{recursive:true,force:true});}
 });
+test('after the Dec 23 freeze, the shared cycle can publish Dec 24 but never Dec 23',async()=>{
+  const stateDir=mkdtempSync(join(tmpdir(),'dada-frozen-cycle-')),events=[];
+  const github={rest:{repos:{getContent:async({path})=>{
+    events.push(`read ${path}`);
+    return {data:{content:Buffer.from(JSON.stringify({showDate:'2026-12-24'})).toString('base64')}};
+  }}}};
+  try{
+    const out=await runSeatCycle({github,context:{repo:{}},core:{info(){},warning(){},setOutput(){}},stateDir,now:()=>Date.parse('2026-12-23T20:00:00Z'),scan:async input=>empty(input.showDate),render(){},publish:async({filePath})=>events.push(`publish ${filePath.split('/').at(-1)}`)});
+    assert.equal(out.failures.length,0);
+    assert.deepEqual(events,['read dada-2026-12-24.json','read dada-seats-2026-12-24.json','publish dada-seats-2026-12-24.json']);
+    assert.equal(out.reports.length,1);
+  }finally{rmSync(stateDir,{recursive:true,force:true});}
+});
 test('cycle reads large published inventory through the Git blob API',async()=>{
   const stateDir=mkdtempSync(join(tmpdir(),'dada-large-inventory-'));let blobs=0;
   const github={rest:{repos:{getContent:async({path})=>({data:{sha:path,encoding:'none'}})},git:{getBlob:async({file_sha})=>{

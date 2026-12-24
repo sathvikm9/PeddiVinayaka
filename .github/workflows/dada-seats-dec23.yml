@@ -1,4 +1,4 @@
-name: Dada Dec 23 and 24 seats at 11 AM, 4 PM and 9 PM CST
+name: Dada Dec 24 seats at 11 AM, 4 PM and 9 PM CST
 
 on:
   schedule:
@@ -8,8 +8,8 @@ on:
       only_date:
         description: Dates to process; scheduled cycles always process both active dates
         type: choice
-        options: [both, '2026-12-23', '2026-12-24']
-        default: both
+        options: ['2026-12-24']
+        default: '2026-12-24'
       schedule_only:
         description: Update schedule metadata without fetching seat maps or sending email
         type: boolean
@@ -61,7 +61,7 @@ jobs:
         if: steps.active.outputs.run == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         env:
-          CYCLE_ONLY_DATE: ${{ inputs.only_date || 'both' }}
+          CYCLE_ONLY_DATE: '2026-12-24'
           CYCLE_SCHEDULE_ONLY: ${{ inputs.schedule_only || false }}
           CYCLE_REPORT_ONLY: ${{ inputs.report_only || false }}
         with:

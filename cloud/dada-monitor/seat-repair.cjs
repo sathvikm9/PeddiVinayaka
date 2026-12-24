@@ -5,6 +5,7 @@ const {seatFile,imageFile}=require('./seat-dates.cjs');
 const fs=require('node:fs'),path=require('node:path');
 
 async function repairShow({github,context,core,date,theaterId,localTime,fetchImpl=fetch,now=Date.now}){
+  if(date==='2026-12-23')throw Error('Dec 23 seat snapshot is frozen');
   const file=seatFile(date);
   const read=await github.rest.repos.getContent({...context.repo,path:file,ref:'dada-live-data'});
   const data=snapshot(JSON.parse(Buffer.from(read.data.content,'base64').toString()));
