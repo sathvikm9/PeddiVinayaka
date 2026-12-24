@@ -10,6 +10,7 @@ const {applyManualUnlisted}=require('./manual-unlisted.cjs');
 const {withSeatHistory}=require('./seat-history.cjs');
 const {restoreLegacySeats}=require('./legacy-carryforward.cjs');
 const {removeFromSeatFeed}=require('./removed-shows.cjs');
+const {isAfterCutoff}=require('./freeze-cutoff.cjs');
 async function runSeatCycle({github,context,core,onlyDate='both',reportOnly=false,scheduleOnly=false,scan=scanSeats,render=renderReport,publish=publishSeatFeed,now=Date.now,stateDir=path.join(__dirname,'state')}){
   if(onlyDate!=='both'&&!SEAT_DATES.includes(onlyDate))throw Error('Invalid requested seat date');
   fs.mkdirSync(stateDir,{recursive:true});const reports=[],failures=[];
@@ -22,7 +23,7 @@ async function runSeatCycle({github,context,core,onlyDate='both',reportOnly=fals
   };
   // One shared workflow serializes dates, preserving the existing request rate.
   for(const date of SEAT_DATES.filter(d=>onlyDate==='both'||d===onlyDate)){
-    if(date==='2026-12-23'&&now()>=Date.parse('2026-12-23T19:00:00Z'))continue;
+    if(isAfterCutoff(date,new Date(now()).toISOString()))continue;
     if(now()>=Date.parse(seatWindow(date).stopAt))continue;
     let restricted=false;
     try{

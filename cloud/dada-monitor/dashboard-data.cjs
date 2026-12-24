@@ -1,6 +1,7 @@
 const {AFTER_MIDNIGHT_UNTIL,isShowForBusinessDate}=require('./dist/dada-business-date.cjs');
 const {cadenceFor}=require('./cadence.cjs');
 const {dateConfig}=require('./dates.cjs');
+const {isAfterCutoff}=require('./freeze-cutoff.cjs');
 const coveragePlan=require('./coverage-plan.json');
 const legacyCarryForward=require('./legacy-carryforward.json');
 
@@ -83,6 +84,7 @@ async function publish({github,context,core,businessDate}) {
   const fs=require('node:fs');
   const state=JSON.parse(fs.readFileSync(`cloud/dada-monitor/state/${config.stateFile}`,'utf8'));
   if(state.showDate!==config.date)throw new Error('Refusing to publish a different date into this feed');
+  if(isAfterCutoff(config.date,state.checkedAt)){core.info(`${config.date} is frozen at 7 AM CST; no later listing snapshot published`);return;}
   if(!state.successfulMarkets){core.warning('No verified markets; retaining last good dashboard snapshot');return;}
   const data=snapshot(state);
   const {owner,repo}=context.repo;

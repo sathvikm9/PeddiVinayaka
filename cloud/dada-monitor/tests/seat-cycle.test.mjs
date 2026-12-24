@@ -46,6 +46,13 @@ test('after the Dec 23 freeze, the shared cycle can publish Dec 24 but never Dec
     assert.equal(out.reports.length,1);
   }finally{rmSync(stateDir,{recursive:true,force:true});}
 });
+test('after 7 AM CST on Dec 24 the seat cycle cannot publish either frozen date',async()=>{
+  const stateDir=mkdtempSync(join(tmpdir(),'dada-frozen-cycle-'));
+  try{
+    const out=await runSeatCycle({github:{rest:{repos:{getContent(){throw Error('Frozen dates must not be read');}}}},context:{repo:{}},core:{setOutput(){}},stateDir,now:()=>Date.parse('2026-12-24T13:00:00Z'),scan(){throw Error('Frozen dates must not scan');},render(){throw Error('Frozen dates must not render');},publish(){throw Error('Frozen dates must not publish');}});
+    assert.deepEqual(out.reports,[]);assert.deepEqual(out.failures,[]);
+  }finally{rmSync(stateDir,{recursive:true,force:true});}
+});
 test('cycle reads large published inventory through the Git blob API',async()=>{
   const stateDir=mkdtempSync(join(tmpdir(),'dada-large-inventory-'));let blobs=0;
   const github={rest:{repos:{getContent:async({path})=>({data:{sha:path,encoding:'none'}})},git:{getBlob:async({file_sha})=>{
